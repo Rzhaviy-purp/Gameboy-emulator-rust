@@ -1,0 +1,50 @@
+//! Память и таймер. Банков (MBC) пока нет: только ромки до 32 КБ.
+pub struct Bus {
+    mem: Box<[u8; 0x10000]>,
+    pub ie: u8,
+    pub iflag: u8,
+    pub serial: Vec<u8>,
+    div: u16,
+}
+
+impl Bus {
+    pub fn new(rom: &[u8]) -> Self {
+        let mut mem = Box::new([0; 0x10000]);
+        let n = rom.len().min(0x8000);
+        mem[..n].copy_from_slice(&rom[..n]);
+        Bus { mem, ie: 0, iflag: 0, serial: Vec::new(), div: 0 }
+    }
+    pub fn read(&mut self, a: u16) -> u8 {
+        match a {
+            0xE000..=0xFDFF => self.mem[a as usize - 0x2000],
+            0xFF04 => (self.div >> 8) as u8,
+            0xFF0F => self.iflag | 0xE0,
+            0xFF44 => 0x90, // заглушка, пока нет графики
+            0xFFFF => self.ie,
+            _ => self.mem[a as usize],
+        }
+    }
+    pub fn write(&mut self, a: u16, v: u8) {
+        match a {
+            0..=0x7FFF => {}
+            0xE000..=0xFDFF => self.mem[a as usize - 0x2000] = v,
+            0xFF02 => if v == 0x81 { self.serial.push(self.mem[0xFF01]) },
+            0xFF04 => self.div = 0,
+            0xFF0F => self.iflag = v,
+            0xFFFF => self.ie = v,
+            _ => self.mem[a as usize] = v,
+        }
+    }
+    pub fn tick(&mut self, mcycles: u32) {
+        let tac = self.mem[0xFF07];
+        let shift = [10, 4, 6, 8][(tac & 3) as usize];
+        for _ in 0..mcycles * 4 {
+            let old = self.div;
+            self.div = old.wrapping_add(1);
+            if tac & 4 != 0 && (old >> (shift - 1)) & 1 == 1 && (self.div >> (shift - 1)) & 1 == 0 {
+                let (t, over) = self.mem[0xFF05].overflowing_add(1);
+                self.mem[0xFF05] = if over { self.iflag |= 4; self.mem[0xFF06] } else { t };
+            }
+        }
+    }
+}

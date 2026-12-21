@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Game Boy</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px system-ui,sans-serif;max-width:28rem;margin:auto;padding:1rem}
+pre{min-height:12rem;padding:1rem;background:#9bbc0f;color:#0f380f;white-space:pre-wrap;border-radius:6px}
+</style>
+<h1>Game Boy, этап 1</h1>
+<p>Пока работает только процессор. Выбери тестовую ромку до 32 КБ, и здесь появится её текстовый вывод.</p>
+<input type="file" id="file" accept=".gb">
+<pre id="out">Ромка не выбрана</pre>
+<script>
+(async()=>{
+  const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
+  const gb=instance.exports; let running=false;
+  file.onchange=async()=>{
+    const data=new Uint8Array(await file.files[0].arrayBuffer());
+    const ptr=gb.rom_buffer(data.length);
+    new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
+    gb.start(); out.textContent='Выполняется…';
+    if(!running){running=true;requestAnimationFrame(frame)}
+  };
+  function frame(){
+    for(let i=0;i<4;i++)gb.run_frame();
+    const n=gb.serial_len();
+    if(n)out.textContent=new TextDecoder().decode(new Uint8Array(gb.memory.buffer,gb.serial_ptr(),n));
+    requestAnimationFrame(frame);
+  }
+})().catch(e=>out.textContent='Не удалось загрузить эмулятор: '+e.message);
+</script></html>

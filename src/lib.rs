@@ -1,4 +1,5 @@
 pub mod bus;
+pub mod cart;
 pub mod cpu;
 pub mod ppu;
 
@@ -47,4 +48,25 @@ pub extern "C" fn fb_ptr() -> *const u32 {
 #[no_mangle]
 pub extern "C" fn set_buttons(b: u8) {
     unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.set_buttons(b) } }
+}
+#[no_mangle]
+pub extern "C" fn check_rom() -> u8 {
+    unsafe { cart::Cart::supported(&*std::ptr::addr_of!(ROM)) as u8 }
+}
+#[no_mangle]
+pub extern "C" fn ram_ptr() -> *mut u8 {
+    unsafe { (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(std::ptr::null_mut(), |g| g.bus.cart.ram.as_mut_ptr()) }
+}
+#[no_mangle]
+pub extern "C" fn ram_len() -> usize {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.cart.ram.len()) }
+}
+#[no_mangle]
+pub extern "C" fn has_battery() -> u8 {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (g.bus.cart.battery && !g.bus.cart.ram.is_empty()) as u8) }
+}
+/// 1, если ОЗУ менялось с прошлого вызова.
+#[no_mangle]
+pub extern "C" fn take_dirty() -> u8 {
+    unsafe { (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| std::mem::take(&mut g.bus.cart.dirty) as u8) }
 }

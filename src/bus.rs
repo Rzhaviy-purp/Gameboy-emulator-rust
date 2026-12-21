@@ -1,9 +1,11 @@
-//! Память, таймер, джойпад. Банков (MBC) пока нет: только ромки до 32 КБ.
+//! Память, таймер, джойпад. Адреса ПЗУ и внешнего ОЗУ обслуживает картридж.
+use crate::cart::Cart;
 use crate::ppu::{Ppu, SHADES};
 
 pub struct Bus {
     pub(crate) mem: Box<[u8; 0x10000]>,
     pub(crate) ppu: Ppu,
+    pub cart: Cart,
     pub ie: u8,
     pub iflag: u8,
     pub serial: Vec<u8>,
@@ -16,10 +18,8 @@ pub struct Bus {
 impl Bus {
     pub fn new(rom: &[u8]) -> Self {
         let mut mem = Box::new([0; 0x10000]);
-        let n = rom.len().min(0x8000);
-        mem[..n].copy_from_slice(&rom[..n]);
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
-        Bus { mem, ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
+        Bus { mem, cart: Cart::new(rom), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
     }
     pub fn set_buttons(&mut self, b: u8) {
         if b & !self.buttons != 0 { self.iflag |= 0x10; }
@@ -27,6 +27,8 @@ impl Bus {
     }
     pub fn read(&mut self, a: u16) -> u8 {
         match a {
+            0..=0x7FFF => self.cart.read_rom(a),
+            0xA000..=0xBFFF => self.cart.read_ram(a),
             0xE000..=0xFDFF => self.mem[a as usize - 0x2000],
             0xFF00 => {
                 let sel = self.mem[0xFF00] & 0x30;
@@ -45,7 +47,8 @@ impl Bus {
     }
     pub fn write(&mut self, a: u16, v: u8) {
         match a {
-            0..=0x7FFF => {}
+            0..=0x7FFF => self.cart.write_rom(a, v),
+            0xA000..=0xBFFF => self.cart.write_ram(a, v),
             0xE000..=0xFDFF => self.mem[a as usize - 0x2000] = v,
             0xFF02 => if v == 0x81 { self.serial.push(self.mem[0xFF01]) },
             0xFF04 => self.div = 0,

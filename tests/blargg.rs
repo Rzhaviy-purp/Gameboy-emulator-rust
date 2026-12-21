@@ -6,7 +6,7 @@ fn blargg() {
     for f in dir.flatten() {
         let mut gb = gameboy::GameBoy::new(&std::fs::read(f.path()).unwrap());
         let mut out = String::new();
-        for _ in 0..600 {
+        for _ in 0..2000 {
             gb.run(100_000);
             out = String::from_utf8_lossy(&gb.bus.serial).into_owned();
             if out.contains("Passed") || out.contains("Failed") { break; }

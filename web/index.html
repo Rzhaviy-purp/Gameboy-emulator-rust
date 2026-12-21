@@ -14,10 +14,13 @@ b{display:flex;align-items:center;justify-content:center;background:#2b2b33;bord
 .ab b{border-radius:50%;width:72px;height:72px}
 .ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
 b.on{background:#5a5a68}
+#saves{display:none;gap:10px;font-size:14px}
+#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit}
 </style>
 <canvas id="lcd" width="160" height="144"></canvas>
 <p id="msg">Выбери ромку (.gb) своего картриджа</p>
 <input type="file" id="file" accept=".gb">
+<div id="saves"><button id="exp">Скачать сохранение</button><button id="imp">Загрузить сохранение</button><input type="file" id="impfile" accept=".sav" hidden></div>
 <div id="pad">
   <div class="dpad">
     <b data-k="2" style="grid-area:1/2">▲</b><b data-k="1" style="grid-area:2/1">◀</b>
@@ -30,9 +33,9 @@ b.on{background:#5a5a68}
 (async()=>{
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
-  let btn=0, started=false, last=0, acc=0;
-  const press=(k,on)=>{btn=on?btn|1<<k:btn&~(1<<k); if(started)gb.set_buttons(btn)};
+  let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
 
+  const press=(k,on)=>{btn=on?btn|1<<k:btn&~(1<<k); if(started)gb.set_buttons(btn)};
   document.querySelectorAll('b[data-k]').forEach(el=>{
     const k=+el.dataset.k;
     el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);el.classList.add('on');press(k,true);navigator.vibrate?.(8)};
@@ -44,18 +47,49 @@ b.on{background:#5a5a68}
   addEventListener('keydown',e=>{if(e.key in keys){press(keys[e.key],true);e.preventDefault()}});
   addEventListener('keyup',e=>{if(e.key in keys)press(keys[e.key],false)});
 
+  // Сохранения: ОЗУ картриджа хранится в localStorage, ключ зависит от ромки.
+  const ram=()=>new Uint8Array(gb.memory.buffer,gb.ram_ptr(),gb.ram_len());
+  const b64=u=>{let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)};
+  const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  function persist(){
+    dirtyAt=0;
+    try{localStorage.setItem(key,b64(ram()))}catch{msg.textContent='Не удалось сохранить: память браузера заполнена'}
+  }
+  function flush(){if(saving&&dirtyAt)persist()}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+  addEventListener('pagehide',flush);
+
+  exp.onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([ram().slice()]));a.download=name+'.sav';a.click();
+  };
+  imp.onclick=()=>impfile.click();
+  impfile.onchange=async()=>{
+    const d=new Uint8Array(await impfile.files[0].arrayBuffer());
+    if(d.length!==gb.ram_len()){msg.textContent='Это сохранение не подходит к игре (другой размер)';return}
+    ram().set(d);persist();msg.textContent='Сохранение загружено, перезапусти игру: обнови страницу и выбери ромку';
+  };
+
   file.onchange=async()=>{
-    const data=new Uint8Array(await file.files[0].arrayBuffer());
-    if(data[0x147]!==0||data.length>32768){
-      msg.textContent='Эта игра использует банки памяти (MBC). Их добавим на этапе 4.';return}
+    const f=file.files[0], data=new Uint8Array(await f.arrayBuffer());
+    flush();
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
+    if(!gb.check_rom()){msg.textContent='Этот тип картриджа (MBC2 и редкие) пока не поддерживается';return}
     gb.start(); gb.set_buttons(btn); msg.textContent='';
+    name=f.name.replace(/\.gbc?$/i,'');
+    saving=!!gb.has_battery(); saves.style.display=saving?'flex':'none';
+    if(saving){
+      key='save:'+data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
+      try{const s=localStorage.getItem(key);if(s){const d=unb64(s);if(d.length===gb.ram_len())ram().set(d)}}catch{}
+    }
     if(!started){started=true;requestAnimationFrame(t=>{last=t;frame(t)})}
   };
+
   function frame(t){
     acc+=Math.min(t-last,100); last=t;
     while(acc>=16.74){gb.run_frame();acc-=16.74}
+    if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
     const px=new Uint8ClampedArray(gb.memory.buffer,gb.fb_ptr(),160*144*4);
     ctx.putImageData(new ImageData(px,160,144),0,0);
     requestAnimationFrame(frame);

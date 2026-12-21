@@ -15,7 +15,7 @@ b{display:flex;align-items:center;justify-content:center;background:#2b2b33;bord
 .ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
 b.on{background:#5a5a68}
 </style>
-<canvas id="screen" width="160" height="144"></canvas>
+<canvas id="lcd" width="160" height="144"></canvas>
 <p id="msg">Выбери ромку (.gb) своего картриджа</p>
 <input type="file" id="file" accept=".gb">
 <div id="pad">
@@ -29,7 +29,7 @@ b.on{background:#5a5a68}
 <script>
 (async()=>{
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
-  const gb=instance.exports, ctx=screen.getContext('2d');
+  const gb=instance.exports, ctx=lcd.getContext('2d');
   let btn=0, started=false, last=0, acc=0;
   const press=(k,on)=>{btn=on?btn|1<<k:btn&~(1<<k); if(started)gb.set_buttons(btn)};
 

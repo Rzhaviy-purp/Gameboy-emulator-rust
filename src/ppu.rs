@@ -1,0 +1,100 @@
+//! Графика: построчный рендер фона, окна и спрайтов (DMG).
+use crate::bus::Bus;
+
+#[derive(Default)]
+pub struct Ppu { pub dot: u16, pub ly: u8, pub wly: u8, line: bool }
+
+const fn rgb(r: u32, g: u32, b: u32) -> u32 { r | g << 8 | b << 16 | 0xFF00_0000 }
+pub const SHADES: [u32; 4] = [rgb(224, 248, 208), rgb(136, 192, 112), rgb(52, 104, 86), rgb(8, 24, 32)];
+
+impl Bus {
+    pub(crate) fn mode(&self) -> u8 {
+        if self.mem[0xFF40] & 0x80 == 0 { 0 }
+        else if self.ppu.ly >= 144 { 1 }
+        else if self.ppu.dot < 80 { 2 }
+        else if self.ppu.dot < 252 { 3 }
+        else { 0 }
+    }
+    pub(crate) fn stat(&self) -> u8 {
+        0x80 | (self.mem[0xFF41] & 0x78) | ((self.ppu.ly == self.mem[0xFF45]) as u8) << 2 | self.mode()
+    }
+
+    /// Один такт PPU (точка).
+    pub(crate) fn ppu_dot(&mut self) {
+        if self.mem[0xFF40] & 0x80 == 0 { return; }
+        self.ppu.dot += 1;
+        if self.ppu.dot == 252 && self.ppu.ly < 144 { self.render_line(); }
+        if self.ppu.dot == 456 {
+            self.ppu.dot = 0;
+            self.ppu.ly += 1;
+            if self.ppu.ly == 144 { self.iflag |= 1; }
+            if self.ppu.ly == 154 { self.ppu.ly = 0; self.ppu.wly = 0; }
+        }
+        let (s, m) = (self.mem[0xFF41], self.mode());
+        let line = (self.ppu.ly == self.mem[0xFF45] && s & 0x40 != 0)
+            || (m == 0 && s & 8 != 0) || (m == 1 && s & 0x10 != 0) || (m == 2 && s & 0x20 != 0);
+        if line && !self.ppu.line { self.iflag |= 2; }
+        self.ppu.line = line;
+    }
+
+    fn tile_px(&self, tile: u8, unsigned: bool, cx: usize, cy: usize) -> u8 {
+        let base = if unsigned { 0x8000 + tile as usize * 16 } else { (0x9000 + tile as i8 as i32 * 16) as usize };
+        let (lo, hi) = (self.mem[base + cy * 2], self.mem[base + cy * 2 + 1]);
+        let bit = 7 - cx;
+        ((hi >> bit) & 1) << 1 | ((lo >> bit) & 1)
+    }
+
+    fn render_line(&mut self) {
+        let ly = self.ppu.ly as usize;
+        let m = &self.mem;
+        let (lcdc, scy, scx, wy, wx, bgp) = (m[0xFF40], m[0xFF42] as usize, m[0xFF43] as usize, m[0xFF4A] as usize, m[0xFF4B] as usize, m[0xFF47]);
+        let mut bg = [0u8; 160];
+        let mut used_win = false;
+        if lcdc & 1 != 0 {
+            let win = lcdc & 0x20 != 0 && ly >= wy && wx <= 166;
+            for x in 0..160usize {
+                let (base, px, py) = if win && x + 7 >= wx {
+                    used_win = true;
+                    (if lcdc & 0x40 != 0 { 0x9C00 } else { 0x9800 }, x + 7 - wx, self.ppu.wly as usize)
+                } else {
+                    (if lcdc & 8 != 0 { 0x9C00 } else { 0x9800 }, (x + scx) & 255, (ly + scy) & 255)
+                };
+                let tile = m[base + (py / 8) * 32 + px / 8];
+                bg[x] = self.tile_px(tile, lcdc & 0x10 != 0, px & 7, py & 7);
+            }
+        }
+        if used_win { self.ppu.wly += 1; }
+        let mut out = [0u32; 160];
+        for x in 0..160 { out[x] = SHADES[((bgp >> (bg[x] * 2)) & 3) as usize]; }
+
+        if lcdc & 2 != 0 {
+            let h: i32 = if lcdc & 4 != 0 { 16 } else { 8 };
+            let mut list: Vec<usize> = Vec::new();
+            for i in 0..40 {
+                let y = m[0xFE00 + i * 4] as i32 - 16;
+                if (ly as i32) >= y && (ly as i32) < y + h { list.push(i); if list.len() == 10 { break; } }
+            }
+            // Рисуем от наименее приоритетного: больший X, затем больший номер.
+            list.sort_by_key(|&i| std::cmp::Reverse((m[0xFE00 + i * 4 + 1], i)));
+            for &i in &list {
+                let o = 0xFE00 + i * 4;
+                let (sx, fl) = (m[o + 1] as i32 - 8, m[o + 3]);
+                let mut row = (ly as i32 - (m[o] as i32 - 16)) as usize;
+                if fl & 0x40 != 0 { row = h as usize - 1 - row; }
+                let t = if h == 16 { m[o + 2] & 0xFE } else { m[o + 2] };
+                let addr = 0x8000 + t as usize * 16 + row * 2;
+                let (lo, hi) = (m[addr], m[addr + 1]);
+                let pal = m[if fl & 0x10 != 0 { 0xFF49 } else { 0xFF48 }];
+                for cx in 0..8i32 {
+                    let x = sx + cx;
+                    if !(0..160).contains(&x) { continue; }
+                    let bit = if fl & 0x20 != 0 { cx } else { 7 - cx };
+                    let c = ((hi >> bit) & 1) << 1 | ((lo >> bit) & 1);
+                    if c == 0 || (fl & 0x80 != 0 && bg[x as usize] != 0) { continue; }
+                    out[x as usize] = SHADES[((pal >> (c * 2)) & 3) as usize];
+                }
+            }
+        }
+        self.fb[ly * 160..ly * 160 + 160].copy_from_slice(&out);
+    }
+}

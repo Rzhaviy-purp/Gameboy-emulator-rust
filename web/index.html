@@ -1,30 +1,64 @@
 <!doctype html><html lang="ru"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Game Boy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Game Boy</title>
 <style>
-:root{color-scheme:light dark}
-body{font:16px system-ui,sans-serif;max-width:28rem;margin:auto;padding:1rem}
-pre{min-height:12rem;padding:1rem;background:#9bbc0f;color:#0f380f;white-space:pre-wrap;border-radius:6px}
+:root{color-scheme:dark}
+body{margin:0;padding:12px;background:#16161a;color:#ddd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;-webkit-user-select:none}
+canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;background:#e0f8d0;border-radius:6px}
+#msg{margin:0;min-height:1.2em;color:#e8b04a;text-align:center}
+#pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
+.dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
+.ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
+.ss{grid-column:1/3;display:flex;gap:16px;justify-content:center}
+b{display:flex;align-items:center;justify-content:center;background:#2b2b33;border-radius:12px;font-size:18px;min-height:56px;min-width:56px;touch-action:none}
+.ab b{border-radius:50%;width:72px;height:72px}
+.ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
+b.on{background:#5a5a68}
 </style>
-<h1>Game Boy, этап 1</h1>
-<p>Пока работает только процессор. Выбери тестовую ромку до 32 КБ, и здесь появится её текстовый вывод.</p>
+<canvas id="screen" width="160" height="144"></canvas>
+<p id="msg">Выбери ромку (.gb) своего картриджа</p>
 <input type="file" id="file" accept=".gb">
-<pre id="out">Ромка не выбрана</pre>
+<div id="pad">
+  <div class="dpad">
+    <b data-k="2" style="grid-area:1/2">▲</b><b data-k="1" style="grid-area:2/1">◀</b>
+    <b data-k="0" style="grid-area:2/3">▶</b><b data-k="3" style="grid-area:3/2">▼</b>
+  </div>
+  <div class="ab"><b data-k="5">B</b><b data-k="4">A</b></div>
+  <div class="ss"><b data-k="6">Select</b><b data-k="7">Start</b></div>
+</div>
 <script>
 (async()=>{
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
-  const gb=instance.exports; let running=false;
+  const gb=instance.exports, ctx=screen.getContext('2d');
+  let btn=0, started=false, last=0, acc=0;
+  const press=(k,on)=>{btn=on?btn|1<<k:btn&~(1<<k); if(started)gb.set_buttons(btn)};
+
+  document.querySelectorAll('b[data-k]').forEach(el=>{
+    const k=+el.dataset.k;
+    el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);el.classList.add('on');press(k,true);navigator.vibrate?.(8)};
+    const up=()=>{el.classList.remove('on');press(k,false)};
+    el.onpointerup=up; el.onpointercancel=up;
+  });
+  addEventListener('contextmenu',e=>e.preventDefault());
+  const keys={ArrowRight:0,ArrowLeft:1,ArrowUp:2,ArrowDown:3,x:4,z:5,Shift:6,Enter:7};
+  addEventListener('keydown',e=>{if(e.key in keys){press(keys[e.key],true);e.preventDefault()}});
+  addEventListener('keyup',e=>{if(e.key in keys)press(keys[e.key],false)});
+
   file.onchange=async()=>{
     const data=new Uint8Array(await file.files[0].arrayBuffer());
+    if(data[0x147]!==0||data.length>32768){
+      msg.textContent='Эта игра использует банки памяти (MBC). Их добавим на этапе 4.';return}
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
-    gb.start(); out.textContent='Выполняется…';
-    if(!running){running=true;requestAnimationFrame(frame)}
+    gb.start(); gb.set_buttons(btn); msg.textContent='';
+    if(!started){started=true;requestAnimationFrame(t=>{last=t;frame(t)})}
   };
-  function frame(){
-    for(let i=0;i<4;i++)gb.run_frame();
-    const n=gb.serial_len();
-    if(n)out.textContent=new TextDecoder().decode(new Uint8Array(gb.memory.buffer,gb.serial_ptr(),n));
+  function frame(t){
+    acc+=Math.min(t-last,100); last=t;
+    while(acc>=16.74){gb.run_frame();acc-=16.74}
+    const px=new Uint8ClampedArray(gb.memory.buffer,gb.fb_ptr(),160*144*4);
+    ctx.putImageData(new ImageData(px,160,144),0,0);
     requestAnimationFrame(frame);
   }
-})().catch(e=>out.textContent='Не удалось загрузить эмулятор: '+e.message);
+})().catch(e=>msg.textContent='Не удалось загрузить эмулятор: '+e.message);
 </script></html>

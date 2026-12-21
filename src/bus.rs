@@ -1,9 +1,15 @@
-//! Память и таймер. Банков (MBC) пока нет: только ромки до 32 КБ.
+//! Память, таймер, джойпад. Банков (MBC) пока нет: только ромки до 32 КБ.
+use crate::ppu::{Ppu, SHADES};
+
 pub struct Bus {
-    mem: Box<[u8; 0x10000]>,
+    pub(crate) mem: Box<[u8; 0x10000]>,
+    pub(crate) ppu: Ppu,
     pub ie: u8,
     pub iflag: u8,
     pub serial: Vec<u8>,
+    pub fb: Vec<u32>,
+    /// Биты: 0 вправо, 1 влево, 2 вверх, 3 вниз, 4 A, 5 B, 6 Select, 7 Start.
+    pub buttons: u8,
     div: u16,
 }
 
@@ -12,14 +18,27 @@ impl Bus {
         let mut mem = Box::new([0; 0x10000]);
         let n = rom.len().min(0x8000);
         mem[..n].copy_from_slice(&rom[..n]);
-        Bus { mem, ie: 0, iflag: 0, serial: Vec::new(), div: 0 }
+        mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
+        Bus { mem, ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
+    }
+    pub fn set_buttons(&mut self, b: u8) {
+        if b & !self.buttons != 0 { self.iflag |= 0x10; }
+        self.buttons = b;
     }
     pub fn read(&mut self, a: u16) -> u8 {
         match a {
             0xE000..=0xFDFF => self.mem[a as usize - 0x2000],
+            0xFF00 => {
+                let sel = self.mem[0xFF00] & 0x30;
+                let mut lo = 0x0F;
+                if sel & 0x10 == 0 { lo &= !(self.buttons & 0x0F); }
+                if sel & 0x20 == 0 { lo &= !(self.buttons >> 4); }
+                0xC0 | sel | lo
+            }
             0xFF04 => (self.div >> 8) as u8,
             0xFF0F => self.iflag | 0xE0,
-            0xFF44 => 0x90, // заглушка, пока нет графики
+            0xFF41 => self.stat(),
+            0xFF44 => self.ppu.ly,
             0xFFFF => self.ie,
             _ => self.mem[a as usize],
         }
@@ -30,7 +49,16 @@ impl Bus {
             0xE000..=0xFDFF => self.mem[a as usize - 0x2000] = v,
             0xFF02 => if v == 0x81 { self.serial.push(self.mem[0xFF01]) },
             0xFF04 => self.div = 0,
-            0xFF0F => self.iflag = v,
+            0xFF0F => self.iflag = v & 0x1F,
+            0xFF40 => {
+                self.mem[0xFF40] = v;
+                if v & 0x80 == 0 { self.ppu = Ppu::default(); }
+            }
+            0xFF44 => {}
+            0xFF46 => {
+                let src = (v as u16) << 8;
+                for i in 0..160u16 { let b = self.read(src + i); self.mem[0xFE00 + i as usize] = b; }
+            }
             0xFFFF => self.ie = v,
             _ => self.mem[a as usize] = v,
         }
@@ -45,6 +73,7 @@ impl Bus {
                 let (t, over) = self.mem[0xFF05].overflowing_add(1);
                 self.mem[0xFF05] = if over { self.iflag |= 4; self.mem[0xFF06] } else { t };
             }
+            self.ppu_dot();
         }
     }
 }

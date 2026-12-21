@@ -1,5 +1,6 @@
 pub mod bus;
 pub mod cpu;
+pub mod ppu;
 
 pub struct GameBoy { pub cpu: cpu::Cpu, pub bus: bus::Bus }
 
@@ -38,4 +39,12 @@ pub extern "C" fn serial_ptr() -> *const u8 {
 #[no_mangle]
 pub extern "C" fn serial_len() -> usize {
     unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.serial.len()) }
+}
+#[no_mangle]
+pub extern "C" fn fb_ptr() -> *const u32 {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.fb.as_ptr()) }
+}
+#[no_mangle]
+pub extern "C" fn set_buttons(b: u8) {
+    unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.set_buttons(b) } }
 }

@@ -20,7 +20,7 @@ canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;back
 #panel h2:first-of-type{margin-top:0}
 #saves{display:none;flex-direction:column}
 #saves .row{display:flex;gap:8px;flex-wrap:wrap}
-#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+#saves button,#audioToggle{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 #pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
 .dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
 .ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
@@ -47,6 +47,9 @@ b.on{background:#5a5a68}
     <div class="row"><button id="exp">Скачать</button><button id="imp">Загрузить</button></div>
     <input type="file" id="impfile" accept=".sav" hidden>
   </div>
+  <h2>Звук</h2>
+  <button id="audioToggle" type="button">Звук: включён</button>
+  <p class="hint" style="text-align:left">Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.</p>
   <h2>Клавиатура</h2>
   <p class="hint" style="text-align:left">WASD или стрелки, Q = B, E = A, Z = Select, X = Start</p>
 </aside>
@@ -63,6 +66,53 @@ b.on{background:#5a5a68}
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
+  let audioContext=null, audioNode=null, audioGain=null, audioEnabled=true;
+  const AUDIO_CAPACITY=96000;
+  const audioRing=new Float32Array(AUDIO_CAPACITY*2);
+  let audioRead=0, audioWrite=0;
+
+  // Web Audio: Rust produces interleaved 48 kHz stereo samples; this small
+  // ring buffer decouples emulation frames from the browser audio callback.
+  function ensureAudio(){
+    if(!audioContext){
+      const AudioCtx=window.AudioContext||window.webkitAudioContext;
+      if(!AudioCtx)return;
+      try{audioContext=new AudioCtx({sampleRate:48000});}catch{audioContext=new AudioCtx();}
+      audioNode=audioContext.createScriptProcessor(2048,0,2);
+      audioGain=audioContext.createGain();
+      audioGain.gain.value=audioEnabled?0.8:0;
+      audioNode.onaudioprocess=e=>{
+        const left=e.outputBuffer.getChannelData(0),right=e.outputBuffer.getChannelData(1);
+        for(let i=0;i<left.length;i++){
+          if(audioRead!==audioWrite){
+            left[i]=audioRing[audioRead*2]; right[i]=audioRing[audioRead*2+1];
+            audioRead=(audioRead+1)%AUDIO_CAPACITY;
+          }else{left[i]=0;right[i]=0;}
+        }
+      };
+      audioNode.connect(audioGain);audioGain.connect(audioContext.destination);
+    }
+    if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+  }
+  function queueAudio(){
+    const count=gb.audio_len();
+    if(!count)return;
+    const samples=new Float32Array(gb.memory.buffer,gb.audio_ptr(),count);
+    const frames=Math.floor(count/2);
+    for(let i=0;i<frames;i++){
+      const next=(audioWrite+1)%AUDIO_CAPACITY;
+      if(next===audioRead)audioRead=(audioRead+1)%AUDIO_CAPACITY;
+      audioRing[audioWrite*2]=samples[i*2];
+      audioRing[audioWrite*2+1]=samples[i*2+1];
+      audioWrite=next;
+    }
+  }
+  audioToggle.onclick=()=>{
+    audioEnabled=!audioEnabled;
+    audioToggle.textContent='Звук: '+(audioEnabled?'включён':'выключен');
+    if(audioGain)audioGain.gain.setTargetAtTime(audioEnabled?0.8:0,audioContext.currentTime,0.015);
+    if(audioEnabled)ensureAudio();
+  };
 
   // Боковая панель: на ПК открывается при наведении, везде по кнопке ☰
   let pinned=false;
@@ -131,6 +181,8 @@ b.on{background:#5a5a68}
   // Запуск ромки
   function start(fileName,data){
     flush();
+    ensureAudio();
+    audioRead=audioWrite=0;
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent='Этот тип картриджа (MBC2 и редкие) пока не поддерживается';return}
@@ -199,7 +251,7 @@ b.on{background:#5a5a68}
 
   function frame(t){
     acc+=Math.min(t-last,100); last=t;
-    while(acc>=16.74){gb.run_frame();acc-=16.74}
+    while(acc>=16.74){gb.run_frame();queueAudio();acc-=16.74}
     if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
     const px=new Uint8ClampedArray(gb.memory.buffer,gb.fb_ptr(),160*144*4);
     ctx.putImageData(new ImageData(px,160,144),0,0);

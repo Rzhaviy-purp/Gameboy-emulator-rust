@@ -1,4 +1,5 @@
 //! Память, таймер, джойпад. Адреса ПЗУ и внешнего ОЗУ обслуживает картридж.
+use crate::apu::Apu;
 use crate::cart::Cart;
 use crate::ppu::{Ppu, SHADES};
 
@@ -6,6 +7,7 @@ pub struct Bus {
     pub(crate) mem: Box<[u8; 0x10000]>,
     pub(crate) ppu: Ppu,
     pub cart: Cart,
+    pub(crate) apu: Apu,
     pub ie: u8,
     pub iflag: u8,
     pub serial: Vec<u8>,
@@ -19,7 +21,7 @@ impl Bus {
     pub fn new(rom: &[u8]) -> Self {
         let mut mem = Box::new([0; 0x10000]);
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
-        Bus { mem, cart: Cart::new(rom), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
+        Bus { mem, cart: Cart::new(rom), apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
     }
     pub fn set_buttons(&mut self, b: u8) {
         if b & !self.buttons != 0 { self.iflag |= 0x10; }
@@ -38,6 +40,7 @@ impl Bus {
                 0xC0 | sel | lo
             }
             0xFF04 => (self.div >> 8) as u8,
+            0xFF10..=0xFF3F => self.apu.read(a),
             0xFF0F => self.iflag | 0xE0,
             0xFF41 => self.stat(),
             0xFF44 => self.ppu.ly,
@@ -52,6 +55,7 @@ impl Bus {
             0xE000..=0xFDFF => self.mem[a as usize - 0x2000] = v,
             0xFF02 => if v == 0x81 { self.serial.push(self.mem[0xFF01]) },
             0xFF04 => self.div = 0,
+            0xFF10..=0xFF3F => self.apu.write(a, v),
             0xFF0F => self.iflag = v & 0x1F,
             0xFF40 => {
                 self.mem[0xFF40] = v;
@@ -77,6 +81,7 @@ impl Bus {
                 self.mem[0xFF05] = if over { self.iflag |= 4; self.mem[0xFF06] } else { t };
             }
             self.ppu_dot();
+            self.apu.tick(1);
         }
     }
 }

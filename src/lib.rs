@@ -1,3 +1,4 @@
+pub mod apu;
 pub mod bus;
 pub mod cart;
 pub mod cpu;
@@ -31,7 +32,7 @@ pub extern "C" fn start() {
 }
 #[no_mangle]
 pub extern "C" fn run_frame() {
-    unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.run(17556) } }
+    unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.apu.clear_samples(); g.run(17556) } }
 }
 #[no_mangle]
 pub extern "C" fn serial_ptr() -> *const u8 {
@@ -69,4 +70,13 @@ pub extern "C" fn has_battery() -> u8 {
 #[no_mangle]
 pub extern "C" fn take_dirty() -> u8 {
     unsafe { (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| std::mem::take(&mut g.bus.cart.dirty) as u8) }
+}
+
+#[no_mangle]
+pub extern "C" fn audio_ptr() -> *const f32 {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.apu.samples_ptr()) }
+}
+#[no_mangle]
+pub extern "C" fn audio_len() -> usize {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.apu.samples_len()) }
 }

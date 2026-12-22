@@ -19,8 +19,10 @@ canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;back
 #panel h2{font-size:15px;margin:18px 0 6px}
 #panel h2:first-of-type{margin-top:0}
 #saves{display:none;flex-direction:column}
-#saves .row{display:flex;gap:8px;flex-wrap:wrap}
-#saves button,#audioToggle{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+#panel .row{display:flex;gap:8px;flex-wrap:wrap}
+#panel .btn,#panel .lang{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+#panel .lang.on{background:#4a6a8a}
+#panel .hint{text-align:left}
 #pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
 .dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
 .ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
@@ -32,26 +34,29 @@ b.on{background:#5a5a68}
 .hint{margin:0;font-size:13px;color:#888;text-align:center}
 </style>
 <canvas id="lcd" width="160" height="144"></canvas>
-<p id="msg">Открой меню ☰ и выбери игру</p>
-<button id="menu" aria-label="Меню">☰</button>
+<p id="msg" data-i18n="open"></p>
+<button id="menu" aria-label="Menu">☰</button>
 <div id="edge"></div>
 <div id="shade"></div>
 <aside id="panel">
-  <h2>Библиотека ромок</h2>
-  <p class="hint" style="text-align:left">Игры хранятся только в этом браузере и никуда не отправляются.</p>
-  <input type="file" id="file" accept=".gb" multiple>
+  <h2>Язык / Language</h2>
+  <div class="row"><button class="lang" data-lang="ru">Русский</button><button class="lang" data-lang="en">English</button></div>
+  <h2 data-i18n="libTitle"></h2>
+  <p class="hint" data-i18n="libNote"></p>
+  <button id="add" class="btn" data-i18n="add"></button>
+  <input type="file" id="file" accept=".gb" multiple hidden>
   <div id="lib"></div>
   <div id="saves">
-    <h2>Сохранение игры</h2>
-    <p class="hint" style="text-align:left">Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.</p>
-    <div class="row"><button id="exp">Скачать</button><button id="imp">Загрузить</button></div>
+    <h2 data-i18n="saveTitle"></h2>
+    <p class="hint" data-i18n="saveNote"></p>
+    <div class="row"><button id="exp" class="btn" data-i18n="exp"></button><button id="imp" class="btn" data-i18n="imp"></button></div>
     <input type="file" id="impfile" accept=".sav" hidden>
   </div>
-  <h2>Звук</h2>
-  <button id="audioToggle" type="button">Звук: включён</button>
-  <p class="hint" style="text-align:left">Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.</p>
-  <h2>Клавиатура</h2>
-  <p class="hint" style="text-align:left">WASD или стрелки, Q = B, E = A, Z = Select, X = Start</p>
+  <h2 data-i18n="soundTitle"></h2>
+  <button id="audioToggle" class="btn" type="button"></button>
+  <p class="hint" data-i18n="soundHint"></p>
+  <h2 data-i18n="keysTitle"></h2>
+  <p class="hint" data-i18n="keysNote"></p>
 </aside>
 <div id="pad">
   <div class="dpad">
@@ -65,7 +70,7 @@ b.on{background:#5a5a68}
 (async()=>{
   // Cache-bust the WASM file: HTML and WASM must come from the same build.
   const wasmResponse=await fetch('gameboy.wasm?v=20261222-audio-runtime-guard', {cache:'no-store'});
-  if(!wasmResponse.ok) throw new Error(`Не удалось загрузить gameboy.wasm: HTTP ${wasmResponse.status}`);
+  if(!wasmResponse.ok) throw new Error(`gameboy.wasm: HTTP ${wasmResponse.status}`);
   const {instance}=await WebAssembly.instantiate(await wasmResponse.arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   const audioAvailable=typeof gb.audio_len==='function' && typeof gb.audio_ptr==='function';
@@ -107,7 +112,7 @@ b.on{background:#5a5a68}
       if(!count)return;
       const ptr=gb.audio_ptr();
       if(!Number.isInteger(ptr) || ptr<0 || ptr+count*4>gb.memory.buffer.byteLength)
-        throw new Error('Некорректный аудиобуфер WASM');
+        throw new Error('Invalid WASM audio buffer');
       const samples=new Float32Array(gb.memory.buffer,ptr,count);
       const frames=Math.floor(count/2);
       for(let i=0;i<frames;i++){
@@ -119,17 +124,60 @@ b.on{background:#5a5a68}
       }
     }catch(e){
       audioFailed=true;
-      console.warn('Звук отключён, эмуляция видео продолжится:',e);
+      console.warn("Audio disabled, video emulation continues:",e);
       if(audioGain && audioContext)audioGain.gain.setValueAtTime(0,audioContext.currentTime);
-      audioToggle.textContent='Звук: недоступен';
+      audioLabel();
     }
   }
   audioToggle.onclick=()=>{
     audioEnabled=!audioEnabled;
-    audioToggle.textContent='Звук: '+(audioEnabled?'включён':'выключен');
+    audioLabel();
     if(audioGain)audioGain.gain.setTargetAtTime(audioEnabled?0.5:0,audioContext.currentTime,0.015);
     if(audioEnabled)ensureAudio();
   };
+
+  // Переводы интерфейса
+  const I={
+    ru:{open:'Открой меню ☰ и выбери игру',libTitle:'Библиотека ромок',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
+      add:'Добавить ромки',saveTitle:'Сохранение игры',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
+      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start',menu:'Меню',
+      soundTitle:'Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
+      soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
+      saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
+      saveLoaded:'Сохранение загружено. Чтобы игра его увидела, запусти её заново из библиотеки.',
+      mbc:'Этот тип картриджа (MBC2 и редкие) пока не поддерживается',
+      libOff:'Библиотека недоступна в этом режиме браузера. Игры можно добавлять кнопкой выше.',libEmpty:'Пока пусто. Добавь ромки кнопкой выше, и они сохранятся здесь.',
+      del:'Убрать из библиотеки',confirmDel:n=>`Убрать «${n}» из библиотеки? Сохранение игры останется.`,
+      noSpace:'Не удалось добавить в библиотеку: нет места',notRom:'Это не похоже на ромку Game Boy',added:n=>`Добавлено игр: ${n}`,
+      errLoop:'Ошибка эмуляции: '},
+    en:{open:'Open the ☰ menu and pick a game',libTitle:'ROM library',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
+      add:'Add ROMs',saveTitle:'Game save',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
+      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start',menu:'Menu',
+      soundTitle:'Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
+      soundHint:'If your browser does not play sound, press this button again.',
+      saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
+      saveLoaded:'Save loaded. Start the game again from the library to use it.',
+      mbc:'This cartridge type (MBC2 and rare ones) is not supported yet',
+      libOff:'The library is unavailable in this browser mode. You can still add games with the button above.',libEmpty:'Nothing here yet. Add ROMs with the button above and they will be kept here.',
+      del:'Remove from library',confirmDel:n=>`Remove "${n}" from the library? The game save will be kept.`,
+      noSpace:'Could not add to the library: not enough space',notRom:'This does not look like a Game Boy ROM',added:n=>`Games added: ${n}`,
+      errLoop:'Emulation error: '}
+  };
+  let lang=localStorage.getItem('lang')||(navigator.language.startsWith('ru')?'ru':'en');
+  const t=(k,...a)=>{const v=I[lang][k];return typeof v==='function'?v(...a):v};
+  const audioLabel=()=>{audioToggle.textContent=t(audioFailed?'soundNA':audioEnabled?'soundOn':'soundOff')};
+  function applyLang(){
+    document.documentElement.lang=lang;
+    document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+    document.querySelectorAll('.lang').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+    menu.setAttribute('aria-label',t('menu'));
+    audioLabel();
+  }
+  document.querySelectorAll('.lang').forEach(b=>b.onclick=()=>{
+    lang=b.dataset.lang;try{localStorage.setItem('lang',lang)}catch{}
+    applyLang();renderLib();
+  });
+  applyLang();
 
   // Боковая панель: на ПК открывается при наведении, везде по кнопке ☰
   let pinned=false;
@@ -178,7 +226,7 @@ b.on{background:#5a5a68}
   const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   function persist(){
     dirtyAt=0;
-    try{localStorage.setItem(key,b64(ram()))}catch{msg.textContent='Не удалось сохранить: память браузера заполнена'}
+    try{localStorage.setItem(key,b64(ram()))}catch{msg.textContent=t('saveFull')}
   }
   function flush(){if(saving&&dirtyAt)persist()}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
@@ -191,8 +239,8 @@ b.on{background:#5a5a68}
   impfile.onchange=async()=>{
     const d=new Uint8Array(await impfile.files[0].arrayBuffer());
     impfile.value='';
-    if(d.length!==gb.ram_len()){msg.textContent='Это сохранение не подходит к игре (другой размер)';return}
-    ram().set(d);persist();msg.textContent='Сохранение загружено. Чтобы игра его увидела, запусти её заново из библиотеки.';
+    if(d.length!==gb.ram_len()){msg.textContent=t('saveBadSize');return}
+    ram().set(d);persist();msg.textContent=t('saveLoaded');
   };
 
   // Запуск ромки
@@ -202,8 +250,8 @@ b.on{background:#5a5a68}
     audioRead=audioWrite=0;
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
-    if(!gb.check_rom()){msg.textContent='Этот тип картриджа (MBC2 и редкие) пока не поддерживается';return}
-    gb.start(); gb.set_buttons(btn); msg.textContent='';
+    if(!gb.check_rom()){msg.textContent=t('mbc');return}
+    gb.start(); gb.set_buttons(btn); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');
     saving=!!gb.has_battery(); saves.style.display=saving?'flex':'none';
     if(saving){
@@ -228,9 +276,9 @@ b.on{background:#5a5a68}
     t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);
   });
   async function renderLib(){
-    if(!db){lib.textContent='Библиотека недоступна в этом режиме браузера. Игры можно выбирать кнопкой выше.';return}
+    if(!db){lib.textContent=t('libOff');return}
     const games=(await store('readonly',s=>s.getAll())).sort((a,b)=>b.last-a.last);
-    if(!games.length){lib.textContent='Пока пусто. Выбери ромки кнопкой выше, и они сохранятся здесь.';return}
+    if(!games.length){lib.textContent=t('libEmpty');return}
     lib.replaceChildren(...games.map(g=>{
       const row=document.createElement('div'),play=document.createElement('button'),del=document.createElement('button');
       row.className='game';
@@ -241,14 +289,15 @@ b.on{background:#5a5a68}
         try{await store('readwrite',s=>s.put(g))}catch{}
         renderLib();
       };
-      del.textContent='✕'; del.title='Убрать из библиотеки';
+      del.textContent='✕'; del.title=t('del');
       del.onclick=async()=>{
-        if(!confirm(`Убрать «${play.textContent}» из библиотеки? Сохранение игры останется.`))return;
+        if(!confirm(t('confirmDel',play.textContent)))return;
         await store('readwrite',s=>s.delete(g.name)); renderLib();
       };
       row.append(play,del);return row;
     }));
   }
+  add.onclick=()=>file.click();
   file.onchange=async()=>{
     const files=[...file.files]; file.value='';
     let n=0,first=null;
@@ -257,11 +306,11 @@ b.on{background:#5a5a68}
       if(data.length<0x150)continue;
       n++; first??={name:f.name,data};
       if(db)try{await store('readwrite',s=>s.put({name:f.name,data,size:data.length,last:Date.now()}))}
-      catch{msg.textContent='Не удалось добавить в библиотеку: нет места'}
+      catch{msg.textContent=t('noSpace')}
     }
-    if(!n){msg.textContent='Это не похоже на ромку Game Boy';return}
+    if(!n){msg.textContent=t('notRom');return}
     navigator.storage?.persist?.();
-    if(n===1)start(first.name,first.data); else msg.textContent=`Добавлено игр: ${n}`;
+    if(n===1)start(first.name,first.data); else msg.textContent=t('added',n);
     renderLib();
   };
   renderLib();
@@ -273,15 +322,15 @@ b.on{background:#5a5a68}
       if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
       const ptr=gb.fb_ptr();
       if(!Number.isInteger(ptr) || ptr<0 || ptr+160*144*4>gb.memory.buffer.byteLength)
-        throw new Error('Некорректный указатель видеобуфера WASM');
+        throw new Error('Invalid WASM video buffer');
       const px=new Uint8ClampedArray(gb.memory.buffer,ptr,160*144*4);
       ctx.putImageData(new ImageData(px,160,144),0,0);
       requestAnimationFrame(frame);
     }catch(e){
       started=false;
-      console.error('Ошибка игрового цикла:',e);
-      msg.textContent='Ошибка эмуляции: '+(e && e.message ? e.message : String(e));
+      console.error("Game loop error:",e);
+      msg.textContent=t('errLoop')+(e && e.message ? e.message : String(e));
     }
   }
-})().catch(e=>msg.textContent='Не удалось загрузить эмулятор: '+e.message);
+})().catch(e=>msg.textContent=(navigator.language.startsWith('ru')?'Не удалось загрузить эмулятор: ':'Failed to load the emulator: ')+e.message);
 </script></html>

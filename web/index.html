@@ -84,7 +84,7 @@ b.on{background:#5a5a68}
       try{audioContext=new AudioCtx({sampleRate:48000});}catch{audioContext=new AudioCtx();}
       audioNode=audioContext.createScriptProcessor(2048,0,2);
       audioGain=audioContext.createGain();
-      audioGain.gain.value=audioEnabled?0.8:0;
+      audioGain.gain.value=audioEnabled?0.5:0;
       audioNode.onaudioprocess=e=>{
         const left=e.outputBuffer.getChannelData(0),right=e.outputBuffer.getChannelData(1);
         for(let i=0;i<left.length;i++){
@@ -127,7 +127,7 @@ b.on{background:#5a5a68}
   audioToggle.onclick=()=>{
     audioEnabled=!audioEnabled;
     audioToggle.textContent='Звук: '+(audioEnabled?'включён':'выключен');
-    if(audioGain)audioGain.gain.setTargetAtTime(audioEnabled?0.8:0,audioContext.currentTime,0.015);
+    if(audioGain)audioGain.gain.setTargetAtTime(audioEnabled?0.5:0,audioContext.currentTime,0.015);
     if(audioEnabled)ensureAudio();
   };
 

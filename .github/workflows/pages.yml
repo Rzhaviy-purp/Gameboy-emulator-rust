@@ -1,24 +1,45 @@
+
 name: pages
+
 on:
   push:
     branches: [main]
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+
     steps:
       - uses: actions/checkout@v4
-      - run: rustup target add wasm32-unknown-unknown
-      - run: cargo build --release --lib --target wasm32-unknown-unknown
-      - run: cp target/wasm32-unknown-unknown/release/gameboy.wasm web/
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Install WASM target
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Build emulator
+        run: cargo build --release --lib --target wasm32-unknown-unknown
+
+      - name: Copy WASM
+        run: cp target/wasm32-unknown-unknown/release/gameboy.wasm web/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: web
-      - id: deploy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4

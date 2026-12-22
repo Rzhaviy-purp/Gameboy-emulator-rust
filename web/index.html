@@ -3,17 +3,24 @@
 <title>Game Boy</title>
 <style>
 :root{color-scheme:dark}
-body{margin:0;padding:12px;background:#16161a;color:#ddd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;-webkit-user-select:none}
+body{margin:0;padding:62px 12px 12px;background:#16161a;color:#ddd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;-webkit-user-select:none}
 canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;background:#e0f8d0;border-radius:6px}
 #msg{margin:0;min-height:1.2em;color:#e8b04a;text-align:center}
-details{width:min(100%,480px);background:#1f1f26;border-radius:10px;padding:10px 14px}
-summary{cursor:pointer;font-weight:600}
 #lib{display:flex;flex-direction:column;gap:6px;margin-top:10px;color:#999;font-size:14px}
 .game{display:flex;gap:6px}
 .game button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
 .game button:first-child{flex:1;text-align:left}
-#saves{display:none;gap:10px;font-size:14px}
-#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit}
+#menu{position:fixed;top:10px;left:10px;z-index:30;width:44px;height:44px;border:0;border-radius:10px;background:#2b2b33;color:#ddd;font-size:20px;cursor:pointer}
+#edge{position:fixed;left:0;top:0;bottom:0;width:10px;z-index:20}
+#shade{position:fixed;inset:0;background:#0008;z-index:24;display:none}
+#shade.on{display:block}
+#panel{position:fixed;top:0;bottom:0;left:0;width:min(340px,85vw);box-sizing:border-box;padding:64px 16px 16px;background:#1f1f26;z-index:25;overflow-y:auto;transform:translateX(-105%);transition:transform .2s;box-shadow:4px 0 16px #0006}
+#panel.open{transform:none}
+#panel h2{font-size:15px;margin:18px 0 6px}
+#panel h2:first-of-type{margin-top:0}
+#saves{display:none;flex-direction:column}
+#saves .row{display:flex;gap:8px;flex-wrap:wrap}
+#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 #pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
 .dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
 .ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
@@ -25,14 +32,24 @@ b.on{background:#5a5a68}
 .hint{margin:0;font-size:13px;color:#888;text-align:center}
 </style>
 <canvas id="lcd" width="160" height="144"></canvas>
-<p id="msg"></p>
-<details id="libbox" open>
-  <summary>Библиотека ромок</summary>
-  <p class="hint" style="text-align:left;margin-top:8px">Добавленные игры хранятся только в этом браузере и никуда не отправляются.</p>
+<p id="msg">Открой меню ☰ и выбери игру</p>
+<button id="menu" aria-label="Меню">☰</button>
+<div id="edge"></div>
+<div id="shade"></div>
+<aside id="panel">
+  <h2>Библиотека ромок</h2>
+  <p class="hint" style="text-align:left">Игры хранятся только в этом браузере и никуда не отправляются.</p>
   <input type="file" id="file" accept=".gb" multiple>
   <div id="lib"></div>
-</details>
-<div id="saves"><button id="exp">Скачать сохранение</button><button id="imp">Загрузить сохранение</button><input type="file" id="impfile" accept=".sav" hidden></div>
+  <div id="saves">
+    <h2>Сохранение игры</h2>
+    <p class="hint" style="text-align:left">Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.</p>
+    <div class="row"><button id="exp">Скачать</button><button id="imp">Загрузить</button></div>
+    <input type="file" id="impfile" accept=".sav" hidden>
+  </div>
+  <h2>Клавиатура</h2>
+  <p class="hint" style="text-align:left">WASD или стрелки, Q = B, E = A, Z = Select, X = Start</p>
+</aside>
 <div id="pad">
   <div class="dpad">
     <b data-k="2" style="grid-area:1/2">▲</b><b data-k="1" style="grid-area:2/1">◀</b>
@@ -41,12 +58,26 @@ b.on{background:#5a5a68}
   <div class="ab"><b data-k="5">B</b><b data-k="4">A</b></div>
   <div class="ss"><b data-k="6">Select</b><b data-k="7">Start</b></div>
 </div>
-<p class="hint">Клавиатура: WASD или стрелки, Q = B, E = A, Z = Select, X = Start</p>
 <script>
 (async()=>{
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
+
+  // Боковая панель: на ПК открывается при наведении, везде по кнопке ☰
+  let pinned=false;
+  const setPanel=(open,pin=false)=>{pinned=open&&pin;panel.classList.toggle('open',open);shade.classList.toggle('on',pinned)};
+  const maybeClose=e=>{if(e.pointerType!=='mouse')return;setTimeout(()=>{
+    if(!pinned&&![panel,menu,edge].some(x=>x.matches(':hover')))setPanel(false)},150)};
+  menu.onclick=()=>setPanel(!(panel.classList.contains('open')&&pinned),true);
+  shade.onclick=()=>setPanel(false);
+  addEventListener('keydown',e=>{if(e.key==='Escape')setPanel(false)});
+  for(const el of [menu,edge]){
+    el.onpointerenter=e=>{if(e.pointerType==='mouse')setPanel(true,pinned)};
+    el.onpointerleave=maybeClose;
+  }
+  panel.onpointerleave=maybeClose;
+  setPanel(true,true);
 
   // Кнопки: бит 0 вправо, 1 влево, 2 вверх, 3 вниз, 4 A, 5 B, 6 Select, 7 Start
   const press=(k,on)=>{
@@ -110,7 +141,7 @@ b.on{background:#5a5a68}
       key='save:'+data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
       try{const s=localStorage.getItem(key);if(s){const d=unb64(s);if(d.length===gb.ram_len())ram().set(d)}}catch{}
     }
-    libbox.open=false;
+    setPanel(false);
     if(!started){started=true;requestAnimationFrame(t=>{last=t;frame(t)})}
   }
 

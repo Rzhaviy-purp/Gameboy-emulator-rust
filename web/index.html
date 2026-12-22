@@ -6,6 +6,14 @@
 body{margin:0;padding:12px;background:#16161a;color:#ddd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;-webkit-user-select:none}
 canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;background:#e0f8d0;border-radius:6px}
 #msg{margin:0;min-height:1.2em;color:#e8b04a;text-align:center}
+details{width:min(100%,480px);background:#1f1f26;border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+#lib{display:flex;flex-direction:column;gap:6px;margin-top:10px;color:#999;font-size:14px}
+.game{display:flex;gap:6px}
+.game button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
+.game button:first-child{flex:1;text-align:left}
+#saves{display:none;gap:10px;font-size:14px}
+#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit}
 #pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
 .dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
 .ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
@@ -14,12 +22,16 @@ b{display:flex;align-items:center;justify-content:center;background:#2b2b33;bord
 .ab b{border-radius:50%;width:72px;height:72px}
 .ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
 b.on{background:#5a5a68}
-#saves{display:none;gap:10px;font-size:14px}
-#saves button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit}
+.hint{margin:0;font-size:13px;color:#888;text-align:center}
 </style>
 <canvas id="lcd" width="160" height="144"></canvas>
-<p id="msg">Выбери ромку (.gb) своего картриджа</p>
-<input type="file" id="file" accept=".gb">
+<p id="msg"></p>
+<details id="libbox" open>
+  <summary>Библиотека ромок</summary>
+  <p class="hint" style="text-align:left;margin-top:8px">Добавленные игры хранятся только в этом браузере и никуда не отправляются.</p>
+  <input type="file" id="file" accept=".gb" multiple>
+  <div id="lib"></div>
+</details>
 <div id="saves"><button id="exp">Скачать сохранение</button><button id="imp">Загрузить сохранение</button><input type="file" id="impfile" accept=".sav" hidden></div>
 <div id="pad">
   <div class="dpad">
@@ -29,25 +41,40 @@ b.on{background:#5a5a68}
   <div class="ab"><b data-k="5">B</b><b data-k="4">A</b></div>
   <div class="ss"><b data-k="6">Select</b><b data-k="7">Start</b></div>
 </div>
+<p class="hint">Клавиатура: WASD или стрелки, Q = B, E = A, Z = Select, X = Start</p>
 <script>
 (async()=>{
   const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
 
-  const press=(k,on)=>{btn=on?btn|1<<k:btn&~(1<<k); if(started)gb.set_buttons(btn)};
+  // Кнопки: бит 0 вправо, 1 влево, 2 вверх, 3 вниз, 4 A, 5 B, 6 Select, 7 Start
+  const press=(k,on)=>{
+    btn=on?btn|1<<k:btn&~(1<<k);
+    if(started)gb.set_buttons(btn);
+    document.querySelector(`b[data-k="${k}"]`)?.classList.toggle('on',on);
+  };
   document.querySelectorAll('b[data-k]').forEach(el=>{
     const k=+el.dataset.k;
-    el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);el.classList.add('on');press(k,true);navigator.vibrate?.(8)};
-    const up=()=>{el.classList.remove('on');press(k,false)};
-    el.onpointerup=up; el.onpointercancel=up;
+    el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);press(k,true);navigator.vibrate?.(8)};
+    el.onpointerup=el.onpointercancel=()=>press(k,false);
   });
   addEventListener('contextmenu',e=>e.preventDefault());
-  const keys={ArrowRight:0,ArrowLeft:1,ArrowUp:2,ArrowDown:3,x:4,z:5,Shift:6,Enter:7};
-  addEventListener('keydown',e=>{if(e.key in keys){press(keys[e.key],true);e.preventDefault()}});
-  addEventListener('keyup',e=>{if(e.key in keys)press(keys[e.key],false)});
 
-  // Сохранения: ОЗУ картриджа хранится в localStorage, ключ зависит от ромки.
+  // Клавиатура по физическим клавишам: работает и с русской раскладкой.
+  const keys={KeyD:0,ArrowRight:0,KeyA:1,ArrowLeft:1,KeyW:2,ArrowUp:2,KeyS:3,ArrowDown:3,KeyE:4,KeyQ:5,KeyZ:6,KeyX:7};
+  const held=new Set();
+  addEventListener('keydown',e=>{
+    if(!(e.code in keys)||e.ctrlKey||e.metaKey||e.altKey)return;
+    e.preventDefault(); held.add(e.code); press(keys[e.code],true);
+  });
+  addEventListener('keyup',e=>{
+    if(!held.delete(e.code))return;
+    press(keys[e.code],false);
+  });
+  addEventListener('blur',()=>{for(const c of held)press(keys[c],false);held.clear()});
+
+  // Сохранения игр: ОЗУ картриджа в localStorage
   const ram=()=>new Uint8Array(gb.memory.buffer,gb.ram_ptr(),gb.ram_len());
   const b64=u=>{let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)};
   const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -58,7 +85,6 @@ b.on{background:#5a5a68}
   function flush(){if(saving&&dirtyAt)persist()}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
   addEventListener('pagehide',flush);
-
   exp.onclick=()=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([ram().slice()]));a.download=name+'.sav';a.click();
@@ -66,25 +92,79 @@ b.on{background:#5a5a68}
   imp.onclick=()=>impfile.click();
   impfile.onchange=async()=>{
     const d=new Uint8Array(await impfile.files[0].arrayBuffer());
+    impfile.value='';
     if(d.length!==gb.ram_len()){msg.textContent='Это сохранение не подходит к игре (другой размер)';return}
-    ram().set(d);persist();msg.textContent='Сохранение загружено, перезапусти игру: обнови страницу и выбери ромку';
+    ram().set(d);persist();msg.textContent='Сохранение загружено. Чтобы игра его увидела, запусти её заново из библиотеки.';
   };
 
-  file.onchange=async()=>{
-    const f=file.files[0], data=new Uint8Array(await f.arrayBuffer());
+  // Запуск ромки
+  function start(fileName,data){
     flush();
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent='Этот тип картриджа (MBC2 и редкие) пока не поддерживается';return}
     gb.start(); gb.set_buttons(btn); msg.textContent='';
-    name=f.name.replace(/\.gbc?$/i,'');
+    name=fileName.replace(/\.gbc?$/i,'');
     saving=!!gb.has_battery(); saves.style.display=saving?'flex':'none';
     if(saving){
       key='save:'+data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
       try{const s=localStorage.getItem(key);if(s){const d=unb64(s);if(d.length===gb.ram_len())ram().set(d)}}catch{}
     }
+    libbox.open=false;
     if(!started){started=true;requestAnimationFrame(t=>{last=t;frame(t)})}
+  }
+
+  // Библиотека ромок в IndexedDB
+  let db=null;
+  try{
+    db=await new Promise((res,rej)=>{
+      const r=indexedDB.open('gb-library',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('roms',{keyPath:'name'});
+      r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+    });
+  }catch{}
+  const store=(mode,fn)=>new Promise((res,rej)=>{
+    const t=db.transaction('roms',mode),q=fn(t.objectStore('roms'));
+    t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);
+  });
+  async function renderLib(){
+    if(!db){lib.textContent='Библиотека недоступна в этом режиме браузера. Игры можно выбирать кнопкой выше.';return}
+    const games=(await store('readonly',s=>s.getAll())).sort((a,b)=>b.last-a.last);
+    if(!games.length){lib.textContent='Пока пусто. Выбери ромки кнопкой выше, и они сохранятся здесь.';return}
+    lib.replaceChildren(...games.map(g=>{
+      const row=document.createElement('div'),play=document.createElement('button'),del=document.createElement('button');
+      row.className='game';
+      play.textContent=g.name.replace(/\.gbc?$/i,'');
+      play.onclick=async()=>{
+        start(g.name,g.data);
+        g.last=Date.now();
+        try{await store('readwrite',s=>s.put(g))}catch{}
+        renderLib();
+      };
+      del.textContent='✕'; del.title='Убрать из библиотеки';
+      del.onclick=async()=>{
+        if(!confirm(`Убрать «${play.textContent}» из библиотеки? Сохранение игры останется.`))return;
+        await store('readwrite',s=>s.delete(g.name)); renderLib();
+      };
+      row.append(play,del);return row;
+    }));
+  }
+  file.onchange=async()=>{
+    const files=[...file.files]; file.value='';
+    let n=0,first=null;
+    for(const f of files){
+      const data=new Uint8Array(await f.arrayBuffer());
+      if(data.length<0x150)continue;
+      n++; first??={name:f.name,data};
+      if(db)try{await store('readwrite',s=>s.put({name:f.name,data,size:data.length,last:Date.now()}))}
+      catch{msg.textContent='Не удалось добавить в библиотеку: нет места'}
+    }
+    if(!n){msg.textContent='Это не похоже на ромку Game Boy';return}
+    navigator.storage?.persist?.();
+    if(n===1)start(first.name,first.data); else msg.textContent=`Добавлено игр: ${n}`;
+    renderLib();
   };
+  renderLib();
 
   function frame(t){
     acc+=Math.min(t-last,100); last=t;

@@ -63,8 +63,12 @@ b.on{background:#5a5a68}
 </div>
 <script>
 (async()=>{
-  const {instance}=await WebAssembly.instantiate(await (await fetch('gameboy.wasm')).arrayBuffer());
+  // Cache-bust the WASM file: HTML and WASM must come from the same build.
+  const wasmResponse=await fetch('gameboy.wasm?v=20261222-audio-runtime-guard', {cache:'no-store'});
+  if(!wasmResponse.ok) throw new Error(`Не удалось загрузить gameboy.wasm: HTTP ${wasmResponse.status}`);
+  const {instance}=await WebAssembly.instantiate(await wasmResponse.arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
+  const audioAvailable=typeof gb.audio_len==='function' && typeof gb.audio_ptr==='function';
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
   let audioContext=null, audioNode=null, audioGain=null, audioEnabled=true;
   const AUDIO_CAPACITY=96000;
@@ -94,17 +98,30 @@ b.on{background:#5a5a68}
     }
     if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
   }
+  let audioFailed=false;
   function queueAudio(){
-    const count=gb.audio_len();
-    if(!count)return;
-    const samples=new Float32Array(gb.memory.buffer,gb.audio_ptr(),count);
-    const frames=Math.floor(count/2);
-    for(let i=0;i<frames;i++){
-      const next=(audioWrite+1)%AUDIO_CAPACITY;
-      if(next===audioRead)audioRead=(audioRead+1)%AUDIO_CAPACITY;
-      audioRing[audioWrite*2]=samples[i*2];
-      audioRing[audioWrite*2+1]=samples[i*2+1];
-      audioWrite=next;
+    // Audio is optional: an older cached WASM must never stop video rendering.
+    if(!audioAvailable || !audioContext || audioFailed)return;
+    try{
+      const count=gb.audio_len();
+      if(!count)return;
+      const ptr=gb.audio_ptr();
+      if(!Number.isInteger(ptr) || ptr<0 || ptr+count*4>gb.memory.buffer.byteLength)
+        throw new Error('Некорректный аудиобуфер WASM');
+      const samples=new Float32Array(gb.memory.buffer,ptr,count);
+      const frames=Math.floor(count/2);
+      for(let i=0;i<frames;i++){
+        const next=(audioWrite+1)%AUDIO_CAPACITY;
+        if(next===audioRead)audioRead=(audioRead+1)%AUDIO_CAPACITY;
+        audioRing[audioWrite*2]=samples[i*2];
+        audioRing[audioWrite*2+1]=samples[i*2+1];
+        audioWrite=next;
+      }
+    }catch(e){
+      audioFailed=true;
+      console.warn('Звук отключён, эмуляция видео продолжится:',e);
+      if(audioGain && audioContext)audioGain.gain.setValueAtTime(0,audioContext.currentTime);
+      audioToggle.textContent='Звук: недоступен';
     }
   }
   audioToggle.onclick=()=>{
@@ -250,12 +267,21 @@ b.on{background:#5a5a68}
   renderLib();
 
   function frame(t){
-    acc+=Math.min(t-last,100); last=t;
-    while(acc>=16.74){gb.run_frame();queueAudio();acc-=16.74}
-    if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
-    const px=new Uint8ClampedArray(gb.memory.buffer,gb.fb_ptr(),160*144*4);
-    ctx.putImageData(new ImageData(px,160,144),0,0);
-    requestAnimationFrame(frame);
+    try{
+      acc+=Math.min(t-last,100); last=t;
+      while(acc>=16.74){gb.run_frame();queueAudio();acc-=16.74}
+      if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
+      const ptr=gb.fb_ptr();
+      if(!Number.isInteger(ptr) || ptr<0 || ptr+160*144*4>gb.memory.buffer.byteLength)
+        throw new Error('Некорректный указатель видеобуфера WASM');
+      const px=new Uint8ClampedArray(gb.memory.buffer,ptr,160*144*4);
+      ctx.putImageData(new ImageData(px,160,144),0,0);
+      requestAnimationFrame(frame);
+    }catch(e){
+      started=false;
+      console.error('Ошибка игрового цикла:',e);
+      msg.textContent='Ошибка эмуляции: '+(e && e.message ? e.message : String(e));
+    }
   }
 })().catch(e=>msg.textContent='Не удалось загрузить эмулятор: '+e.message);
 </script></html>

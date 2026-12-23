@@ -17,6 +17,7 @@ A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running i
 - Sound: a first version of the DMG audio unit (two square channels, wave and noise) through Web Audio. Expect imperfections.
 - Touch controls for phones and keyboard controls for desktop.
 - ROM library kept in the browser, so you do not have to pick the file again.
+- Fast-forward (2×, 4×, or hold Space) and an optional FPS counter.
 - Interface in English and Russian (switch in the side menu).
 
 Not supported yet: Game Boy Color, Game Boy Advance, MBC2, the MBC3 real-time clock, accurate timing for tricky games. See [roadmap.md](roadmap.md).

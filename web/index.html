@@ -21,7 +21,8 @@ canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;back
 #saves{display:none;flex-direction:column}
 #panel .row{display:flex;gap:8px;flex-wrap:wrap}
 #panel .btn,#panel .lang{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-#panel .lang.on{background:#4a6a8a}
+#panel .lang.on,#panel .spd.on{background:#4a6a8a}
+#fps{position:fixed;top:14px;right:12px;z-index:10;font:12px ui-monospace,Consolas,monospace;color:#9bbc0f;opacity:.85;display:none;pointer-events:none;text-shadow:0 0 3px #000}
 #panel .hint{text-align:left}
 .vol{width:min(100%,480px);display:flex;align-items:center;gap:8px;opacity:.4;transition:opacity .2s;color:#999;font-size:14px}
 .vol:hover,.vol:focus-within,.vol:active{opacity:1}
@@ -45,6 +46,7 @@ b.on{background:#5a5a68}
 <button id="menu" aria-label="Menu">☰</button>
 <div id="edge"></div>
 <div id="shade"></div>
+<div id="fps"></div>
 <aside id="panel">
   <h2>Язык / Language</h2>
   <div class="row"><button class="lang" data-lang="ru">Русский</button><button class="lang" data-lang="en">English</button></div>
@@ -62,6 +64,10 @@ b.on{background:#5a5a68}
   <h2 data-i18n="soundTitle"></h2>
   <button id="audioToggle" class="btn" type="button"></button>
   <p class="hint" data-i18n="soundHint"></p>
+  <h2 data-i18n="speedTitle"></h2>
+  <div class="row"><button class="btn spd" data-speed="1">1×</button><button class="btn spd" data-speed="2">2×</button><button class="btn spd" data-speed="4">4×</button></div>
+  <button id="fpsToggle" class="btn" type="button" style="margin-top:8px"></button>
+  <p class="hint" data-i18n="speedHint"></p>
   <h2 data-i18n="keysTitle"></h2>
   <p class="hint" data-i18n="keysNote"></p>
 </aside>
@@ -82,6 +88,8 @@ b.on{background:#5a5a68}
   const {instance}=await WebAssembly.instantiate(await wasmResponse.arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   const audioAvailable=typeof gb.audio_len==='function' && typeof gb.audio_ptr==='function';
+  let speed=1, boost=false, showFps=false, prevSp=1, statT=0, statFrames=0, statMs=0;
+  try{showFps=localStorage.getItem('fps')==='1'}catch{}
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
   let audioContext=null, audioNode=null, audioGain=null, audioEnabled=true;
   const AUDIO_CAPACITY=96000;
@@ -151,7 +159,7 @@ b.on{background:#5a5a68}
   const I={
     ru:{open:'Открой меню ☰ и выбери игру',libTitle:'Библиотека ромок',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
       add:'Добавить ромки',saveTitle:'Сохранение игры',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
-      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start',menu:'Меню',volume:'Громкость',
+      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
       soundTitle:'Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
       soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
       saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
@@ -163,7 +171,7 @@ b.on{background:#5a5a68}
       errLoop:'Ошибка эмуляции: '},
     en:{open:'Open the ☰ menu and pick a game',libTitle:'ROM library',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
       add:'Add ROMs',saveTitle:'Game save',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
-      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start',menu:'Menu',volume:'Volume',
+      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
       soundTitle:'Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
       soundHint:'If your browser does not play sound, press this button again.',
       saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
@@ -177,19 +185,25 @@ b.on{background:#5a5a68}
   let lang=localStorage.getItem('lang')||(navigator.language.startsWith('ru')?'ru':'en');
   const t=(k,...a)=>{const v=I[lang][k];return typeof v==='function'?v(...a):v};
   const audioLabel=()=>{audioToggle.textContent=t(audioFailed?'soundNA':audioEnabled?'soundOn':'soundOff')};
+  const fpsLabel=()=>{fpsToggle.textContent=t(showFps?'fpsOn':'fpsOff');fps.style.display=showFps?'block':'none'};
   function applyLang(){
     document.documentElement.lang=lang;
     document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
     document.querySelectorAll('.lang').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
     menu.setAttribute('aria-label',t('menu'));
     vol.title=t('volume');vol.setAttribute('aria-label',t('volume'));
-    audioLabel();
+    audioLabel();fpsLabel();
   }
   document.querySelectorAll('.lang').forEach(b=>b.onclick=()=>{
     lang=b.dataset.lang;try{localStorage.setItem('lang',lang)}catch{}
     applyLang();renderLib();
   });
   applyLang();
+  const curSpeed=()=>boost?4:speed;
+  const showSpeed=()=>document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',+b.dataset.speed===speed));
+  document.querySelectorAll('.spd').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;showSpeed()});
+  showSpeed();
+  fpsToggle.onclick=()=>{showFps=!showFps;try{localStorage.setItem('fps',showFps?'1':'0')}catch{}fpsLabel()};
 
   vol.value=Math.round(volume*100);
   vol.oninput=()=>{
@@ -230,14 +244,16 @@ b.on{background:#5a5a68}
   const keys={KeyD:0,ArrowRight:0,KeyA:1,ArrowLeft:1,KeyW:2,ArrowUp:2,KeyS:3,ArrowDown:3,KeyE:4,KeyQ:5,KeyZ:6,KeyX:7};
   const held=new Set();
   addEventListener('keydown',e=>{
+    if(e.code==='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();boost=true;return}
     if(!(e.code in keys)||e.ctrlKey||e.metaKey||e.altKey)return;
     e.preventDefault(); held.add(e.code); press(keys[e.code],true);
   });
   addEventListener('keyup',e=>{
+    if(e.code==='Space'){boost=false;return}
     if(!held.delete(e.code))return;
     press(keys[e.code],false);
   });
-  addEventListener('blur',()=>{for(const c of held)press(keys[c],false);held.clear()});
+  addEventListener('blur',()=>{boost=false;for(const c of held)press(keys[c],false);held.clear()});
 
   // Сохранения игр: ОЗУ картриджа в localStorage
   const ram=()=>new Uint8Array(gb.memory.buffer,gb.ram_ptr(),gb.ram_len());
@@ -278,7 +294,7 @@ b.on{background:#5a5a68}
       try{const s=localStorage.getItem(key);if(s){const d=unb64(s);if(d.length===gb.ram_len())ram().set(d)}}catch{}
     }
     setPanel(false);
-    if(!started){started=true;requestAnimationFrame(t=>{last=t;frame(t)})}
+    if(!started){started=true;requestAnimationFrame(now=>{last=statT=now;frame(now)})}
   }
 
   // Библиотека ромок в IndexedDB
@@ -334,11 +350,20 @@ b.on{background:#5a5a68}
   };
   renderLib();
 
-  function frame(t){
+  function frame(now){
     try{
-      acc+=Math.min(t-last,100); last=t;
-      while(acc>=16.74){gb.run_frame();queueAudio();acc-=16.74}
-      if(saving){if(gb.take_dirty())dirtyAt=t; if(dirtyAt&&t-dirtyAt>1000)persist()}
+      const sp=curSpeed();
+      if(sp!==prevSp){if(sp===1)audioRead=audioWrite=0;prevSp=sp}
+      acc+=Math.min(now-last,100)*sp; last=now;
+      let n=0; const t0=performance.now();
+      while(acc>=16.74&&n<8){gb.run_frame();if(sp===1)queueAudio();acc-=16.74;n++}
+      if(acc>=16.74)acc=0; // отставание не копим
+      statFrames+=n; statMs+=performance.now()-t0;
+      if(now-statT>=1000){
+        if(showFps)fps.textContent=`${(statFrames*1000/(now-statT)).toFixed(1)} FPS · ${(statMs/Math.max(statFrames,1)).toFixed(2)} ${t('ms')}`+(sp>1?` · ${sp}×`:'');
+        statT=now;statFrames=0;statMs=0;
+      }
+      if(saving){if(gb.take_dirty())dirtyAt=now; if(dirtyAt&&now-dirtyAt>1000)persist()}
       const ptr=gb.fb_ptr();
       if(!Number.isInteger(ptr) || ptr<0 || ptr+160*144*4>gb.memory.buffer.byteLength)
         throw new Error('Invalid WASM video buffer');

@@ -15,13 +15,14 @@ pub struct Bus {
     /// Биты: 0 вправо, 1 влево, 2 вверх, 3 вниз, 4 A, 5 B, 6 Select, 7 Start.
     pub buttons: u8,
     div: u16,
+    pub(crate) ticked: u64,
 }
 
 impl Bus {
     pub fn new(rom: &[u8]) -> Self {
         let mut mem = Box::new([0; 0x10000]);
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
-        Bus { mem, cart: Cart::new(rom), apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0 }
+        Bus { mem, cart: Cart::new(rom), apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0 }
     }
     pub fn set_buttons(&mut self, b: u8) {
         if b & !self.buttons != 0 { self.iflag |= 0x10; }
@@ -70,7 +71,11 @@ impl Bus {
             _ => self.mem[a as usize] = v,
         }
     }
+    /// Обращения процессора к памяти: каждое занимает один M-цикл.
+    pub fn rd(&mut self, a: u16) -> u8 { self.tick(1); self.read(a) }
+    pub fn wr(&mut self, a: u16, v: u8) { self.tick(1); self.write(a, v) }
     pub fn tick(&mut self, mcycles: u32) {
+        self.ticked += mcycles as u64;
         let tac = self.mem[0xFF07];
         let shift = [10, 4, 6, 8][(tac & 3) as usize];
         for _ in 0..mcycles * 4 {

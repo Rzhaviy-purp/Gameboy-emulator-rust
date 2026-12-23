@@ -12,7 +12,6 @@ impl GameBoy {
         let mut done = 0;
         while done < mcycles {
             let n = self.cpu.step(&mut self.bus);
-            self.bus.tick(n);
             done += n;
         }
     }

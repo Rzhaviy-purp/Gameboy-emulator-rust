@@ -6,22 +6,22 @@ const B: usize = 0; const C: usize = 1; const D: usize = 2; const E: usize = 3;
 const H: usize = 4; const L: usize = 5; const F: usize = 6; const A: usize = 7;
 const ZF: u8 = 0x80; const NF: u8 = 0x40; const HF: u8 = 0x20; const CF: u8 = 0x10;
 
-pub struct Cpu { r: [u8; 8], sp: u16, pc: u16, ime: bool, ei_delay: bool, halted: bool }
+pub struct Cpu { r: [u8; 8], sp: u16, pc: u16, ime: bool, ei_delay: bool, halted: bool, halt_bug: bool }
 
 impl Cpu {
     /// Состояние регистров после boot ROM.
     pub fn new() -> Self {
         Cpu { r: [0, 0x13, 0, 0xD8, 0x01, 0x4D, 0xB0, 0x01], sp: 0xFFFE, pc: 0x100,
-              ime: false, ei_delay: false, halted: false }
+              ime: false, ei_delay: false, halted: false, halt_bug: false }
     }
 
-    fn imm(&mut self, m: &mut Bus) -> u8 { let v = m.read(self.pc); self.pc = self.pc.wrapping_add(1); v }
+    fn imm(&mut self, m: &mut Bus) -> u8 { let v = m.rd(self.pc); self.pc = self.pc.wrapping_add(1); v }
     fn imm16(&mut self, m: &mut Bus) -> u16 { let lo = self.imm(m); u16::from_le_bytes([lo, self.imm(m)]) }
     fn pair(&self, h: usize) -> u16 { u16::from_be_bytes([self.r[h], self.r[h + 1]]) }
     fn set_pair(&mut self, h: usize, v: u16) { [self.r[h], self.r[h + 1]] = v.to_be_bytes(); }
-    fn get(&self, m: &mut Bus, i: u8) -> u8 { if i == 6 { m.read(self.pair(H)) } else { self.r[i as usize] } }
+    fn get(&self, m: &mut Bus, i: u8) -> u8 { if i == 6 { m.rd(self.pair(H)) } else { self.r[i as usize] } }
     fn set(&mut self, m: &mut Bus, i: u8, v: u8) {
-        if i == 6 { m.write(self.pair(H), v) } else { self.r[i as usize] = v }
+        if i == 6 { m.wr(self.pair(H), v) } else { self.r[i as usize] = v }
     }
     fn rp(&self, p: u8) -> u16 { if p == 3 { self.sp } else { self.pair(p as usize * 2) } }
     fn set_rp(&mut self, p: u8, v: u16) { if p == 3 { self.sp = v } else { self.set_pair(p as usize * 2, v) } }
@@ -33,10 +33,10 @@ impl Cpu {
         match c { 0 => !self.flag(ZF), 1 => self.flag(ZF), 2 => !self.flag(CF), _ => self.flag(CF) }
     }
     fn push(&mut self, m: &mut Bus, v: u16) {
-        for b in v.to_be_bytes() { self.sp = self.sp.wrapping_sub(1); m.write(self.sp, b); }
+        for b in v.to_be_bytes() { self.sp = self.sp.wrapping_sub(1); m.wr(self.sp, b); }
     }
     fn pop(&mut self, m: &mut Bus) -> u16 {
-        let lo = m.read(self.sp); let hi = m.read(self.sp.wrapping_add(1));
+        let lo = m.rd(self.sp); let hi = m.rd(self.sp.wrapping_add(1));
         self.sp = self.sp.wrapping_add(2);
         u16::from_le_bytes([lo, hi])
     }
@@ -89,7 +89,17 @@ impl Cpu {
     }
 
     /// Выполняет одну инструкцию или прерывание, возвращает число M-циклов.
+    /// Каждое обращение к памяти само продвигает остальные части системы на такт,
+    /// а недостающие внутренние такты инструкции добавляются в конце.
     pub fn step(&mut self, m: &mut Bus) -> u32 {
+        let t0 = m.ticked;
+        let n = self.exec(m);
+        let done = (m.ticked - t0) as u32;
+        if n > done { m.tick(n - done); }
+        n.max(done)
+    }
+
+    fn exec(&mut self, m: &mut Bus) -> u32 {
         let pending = m.ie & m.iflag & 0x1F;
         if pending != 0 {
             self.halted = false;
@@ -106,15 +116,21 @@ impl Cpu {
         if self.ei_delay { self.ime = true; self.ei_delay = false; }
 
         let op = self.imm(m);
+        if self.halt_bug { self.pc = self.pc.wrapping_sub(1); self.halt_bug = false; }
         let (y, z, p) = ((op >> 3) & 7, op & 7, (op >> 4) & 3);
         match op {
             0x00 => 1,
             0x10 => { self.imm(m); 1 } // STOP
-            0x76 => { self.halted = true; 1 }
+            0x76 => {
+                // Ошибка HALT: при IME=0 и ожидающем прерывании процессор не засыпает,
+                // а следующий байт читается дважды.
+                if !self.ime && m.ie & m.iflag & 0x1F != 0 { self.halt_bug = true } else { self.halted = true }
+                1
+            }
             0x08 => {
                 let a = self.imm16(m);
                 let [lo, hi] = self.sp.to_le_bytes();
-                m.write(a, lo); m.write(a.wrapping_add(1), hi); 5
+                m.wr(a, lo); m.wr(a.wrapping_add(1), hi); 5
             }
             0x18 | 0x20 | 0x28 | 0x30 | 0x38 => {
                 let e = self.imm(m) as i8;
@@ -129,7 +145,7 @@ impl Cpu {
             }
             0x02 | 0x12 | 0x22 | 0x32 | 0x0A | 0x1A | 0x2A | 0x3A => {
                 let addr = match p { 0 => self.pair(B), 1 => self.pair(D), _ => self.pair(H) };
-                if op & 8 == 0 { m.write(addr, self.r[A]) } else { self.r[A] = m.read(addr) }
+                if op & 8 == 0 { m.wr(addr, self.r[A]) } else { self.r[A] = m.rd(addr) }
                 if p >= 2 { self.set_pair(H, addr.wrapping_add(if p == 2 { 1 } else { 0xFFFF })); }
                 2
             }
@@ -185,12 +201,12 @@ impl Cpu {
             0xC7 | 0xCF | 0xD7 | 0xDF | 0xE7 | 0xEF | 0xF7 | 0xFF => {
                 self.push(m, self.pc); self.pc = y as u16 * 8; 4
             }
-            0xE0 => { let a = 0xFF00 | self.imm(m) as u16; m.write(a, self.r[A]); 3 }
-            0xF0 => { let a = 0xFF00 | self.imm(m) as u16; self.r[A] = m.read(a); 3 }
-            0xE2 => { m.write(0xFF00 | self.r[C] as u16, self.r[A]); 2 }
-            0xF2 => { self.r[A] = m.read(0xFF00 | self.r[C] as u16); 2 }
-            0xEA => { let a = self.imm16(m); m.write(a, self.r[A]); 4 }
-            0xFA => { let a = self.imm16(m); self.r[A] = m.read(a); 4 }
+            0xE0 => { let a = 0xFF00 | self.imm(m) as u16; m.wr(a, self.r[A]); 3 }
+            0xF0 => { let a = 0xFF00 | self.imm(m) as u16; self.r[A] = m.rd(a); 3 }
+            0xE2 => { m.wr(0xFF00 | self.r[C] as u16, self.r[A]); 2 }
+            0xF2 => { self.r[A] = m.rd(0xFF00 | self.r[C] as u16); 2 }
+            0xEA => { let a = self.imm16(m); m.wr(a, self.r[A]); 4 }
+            0xFA => { let a = self.imm16(m); self.r[A] = m.rd(a); 4 }
             0xE8 => { self.sp = self.sp_offset(m); 4 }
             0xF8 => { let v = self.sp_offset(m); self.set_pair(H, v); 3 }
             0xF9 => { self.sp = self.pair(H); 2 }

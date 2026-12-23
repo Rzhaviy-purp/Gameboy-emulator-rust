@@ -4,6 +4,13 @@
 
 const CPU_HZ: u64 = 4_194_304;
 pub const SAMPLE_RATE: u64 = 48_000;
+// Часть игр (например, голос Пикачу в Yellow) передаёт звук однобитным потоком с частотой около 23 кГц.
+// Настоящее железо сглаживает его аналоговым фильтром, поэтому нужен сильный ФНЧ до понижения частоты.
+const LP_POLES: usize = 4;
+/// Обнуляет очень малые значения, чтобы фильтры не уходили в денормализованные числа (они сильно замедляют расчёт).
+fn flush(x: f32) -> f32 { if x.abs() < 1e-15 { 0.0 } else { x } }
+const LP_ALPHA: f32 = 0.0295; // срез около 10 кГц при частоте обновления микса 2,1 МГц
+const HP_ALPHA: f32 = 0.0036; // срез около 27 Гц: убирает постоянную составляющую, как конденсатор в консоли
 
 #[derive(Clone, Copy, Default)]
 struct Square {
@@ -71,6 +78,11 @@ pub struct Apu {
     acc_r: f32,
     acc_n: u32,
     mix_div: bool,
+    // Фильтры: 4 однополюсных ФНЧ (аналоговый тракт) и срез постоянной составляющей.
+    lp_l: [f32; LP_POLES],
+    lp_r: [f32; LP_POLES],
+    hp_l: f32,
+    hp_r: f32,
 }
 
 impl Default for Apu {
@@ -87,7 +99,7 @@ impl Apu {
         regs[0x16] = 0x80;
         Self { regs, square1: Square::default(), square2: Square::default(),
             wave: Wave::default(), noise: Noise::default(), powered: true,
-            frame_counter: 0, frame_step: 0, sample_phase: 0, samples: Vec::with_capacity(1800), acc_l: 0.0, acc_r: 0.0, acc_n: 0, mix_div: false }
+            frame_counter: 0, frame_step: 0, sample_phase: 0, samples: Vec::with_capacity(1800), acc_l: 0.0, acc_r: 0.0, acc_n: 0, mix_div: false, lp_l: [0.0; LP_POLES], lp_r: [0.0; LP_POLES], hp_l: 0.0, hp_r: 0.0 }
     }
 
     pub fn clear_samples(&mut self) { self.samples.clear(); }
@@ -266,7 +278,11 @@ impl Apu {
             // Берём среднее по тактам между выходными сэмплами, чтобы не было шума наложения.
             self.mix_div = !self.mix_div;
             if self.mix_div {
-                let (l, r) = self.mix();
+                let (mut l, mut r) = self.mix();
+                for k in 0..LP_POLES {
+                    self.lp_l[k] = flush(self.lp_l[k] + (l - self.lp_l[k]) * LP_ALPHA); l = self.lp_l[k];
+                    self.lp_r[k] = flush(self.lp_r[k] + (r - self.lp_r[k]) * LP_ALPHA); r = self.lp_r[k];
+                }
                 self.acc_l += l; self.acc_r += r; self.acc_n += 1;
             }
             self.sample_phase += SAMPLE_RATE;
@@ -276,8 +292,10 @@ impl Apu {
                     let n = self.acc_n as f32; (self.acc_l / n, self.acc_r / n)
                 } else { self.mix() };
                 self.acc_l = 0.0; self.acc_r = 0.0; self.acc_n = 0;
-                self.samples.push(left);
-                self.samples.push(right);
+                self.hp_l = flush(self.hp_l + (left - self.hp_l) * HP_ALPHA);
+                self.hp_r = flush(self.hp_r + (right - self.hp_r) * HP_ALPHA);
+                self.samples.push(left - self.hp_l);
+                self.samples.push(right - self.hp_r);
             }
         }
     }

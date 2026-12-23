@@ -66,6 +66,11 @@ pub struct Apu {
     frame_step: u8,
     sample_phase: u64,
     samples: Vec<f32>,
+    // Накопитель для усреднения звука между выходными сэмплами.
+    acc_l: f32,
+    acc_r: f32,
+    acc_n: u32,
+    mix_div: bool,
 }
 
 impl Default for Apu {
@@ -82,7 +87,7 @@ impl Apu {
         regs[0x16] = 0x80;
         Self { regs, square1: Square::default(), square2: Square::default(),
             wave: Wave::default(), noise: Noise::default(), powered: true,
-            frame_counter: 0, frame_step: 0, sample_phase: 0, samples: Vec::with_capacity(1800) }
+            frame_counter: 0, frame_step: 0, sample_phase: 0, samples: Vec::with_capacity(1800), acc_l: 0.0, acc_r: 0.0, acc_n: 0, mix_div: false }
     }
 
     pub fn clear_samples(&mut self) { self.samples.clear(); }
@@ -258,10 +263,19 @@ impl Apu {
                     self.clock_frame_sequencer();
                 }
             }
+            // Берём среднее по тактам между выходными сэмплами, чтобы не было шума наложения.
+            self.mix_div = !self.mix_div;
+            if self.mix_div {
+                let (l, r) = self.mix();
+                self.acc_l += l; self.acc_r += r; self.acc_n += 1;
+            }
             self.sample_phase += SAMPLE_RATE;
             if self.sample_phase >= CPU_HZ {
                 self.sample_phase -= CPU_HZ;
-                let (left, right) = self.mix();
+                let (left, right) = if self.acc_n > 0 {
+                    let n = self.acc_n as f32; (self.acc_l / n, self.acc_r / n)
+                } else { self.mix() };
+                self.acc_l = 0.0; self.acc_r = 0.0; self.acc_n = 0;
                 self.samples.push(left);
                 self.samples.push(right);
             }

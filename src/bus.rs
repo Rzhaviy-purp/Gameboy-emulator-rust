@@ -24,6 +24,7 @@ impl Bus {
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
         Bus { mem, cart: Cart::new(rom), apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0 }
     }
+    pub fn clear_audio(&mut self) { self.apu.clear_samples() }
     pub fn set_buttons(&mut self, b: u8) {
         if b & !self.buttons != 0 { self.iflag |= 0x10; }
         self.buttons = b;
@@ -90,3 +91,5 @@ impl Bus {
         }
     }
 }
+
+crate::impl_state!(Bus; mem, ie, iflag, div, ppu, apu, cart);

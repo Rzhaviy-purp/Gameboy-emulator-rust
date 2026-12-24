@@ -175,3 +175,14 @@ impl Cart {
         }
     }
 }
+
+crate::impl_state!(Cart; ram, rom_bank, ram_bank, ram_en, mode1, rtc_start, rtc_halt, rtc_carry, rtc_latch, latch_prev);
+
+impl Cart {
+    /// Короткий отпечаток ромки: чтобы снимок не загружался в другую игру.
+    pub fn rom_id(&self) -> u32 {
+        let mut h: u32 = 0x811C9DC5;
+        for &b in self.rom.iter().skip(0x134).take(0x1C).chain(&(self.rom.len() as u32).to_le_bytes()) { h = (h ^ b as u32).wrapping_mul(16777619); }
+        h
+    }
+}

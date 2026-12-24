@@ -18,6 +18,9 @@ canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;back
 #panel.open{transform:none}
 #panel h2{font-size:15px;margin:18px 0 6px}
 #panel h2:first-of-type{margin-top:0}
+#statebox{display:none}
+#stateList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.game button:disabled{opacity:.4;cursor:default}
 #saves{display:none;flex-direction:column}
 #panel .row{display:flex;gap:8px;flex-wrap:wrap}
 #panel .btn,#panel .lang{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
@@ -61,6 +64,11 @@ b.on{background:#5a5a68}
     <div class="row"><button id="exp" class="btn" data-i18n="exp"></button><button id="imp" class="btn" data-i18n="imp"></button></div>
     <input type="file" id="impfile" accept=".sav" hidden>
   </div>
+  <div id="statebox">
+    <h2 data-i18n="stateTitle"></h2>
+    <p class="hint" data-i18n="stateHint"></p>
+    <div id="stateList"></div>
+  </div>
   <h2 data-i18n="soundTitle"></h2>
   <button id="audioToggle" class="btn" type="button"></button>
   <p class="hint" data-i18n="soundHint"></p>
@@ -88,6 +96,7 @@ b.on{background:#5a5a68}
   const {instance}=await WebAssembly.instantiate(await wasmResponse.arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   const audioAvailable=typeof gb.audio_len==='function' && typeof gb.audio_ptr==='function';
+  let gameId='', lastAuto=null, lastOldAt=0, firstSnap=true, snapAt=0, snapBusy=false;
   let speed=1, boost=false, showFps=false, prevSp=1, statT=0, statFrames=0, statMs=0;
   try{showFps=localStorage.getItem('fps')==='1'}catch{}
   let btn=0, started=false, last=0, acc=0, key=null, name='game', saving=false, dirtyAt=0;
@@ -159,7 +168,7 @@ b.on{background:#5a5a68}
   const I={
     ru:{open:'Открой меню ☰ и выбери игру',libTitle:'Библиотека ромок',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
       add:'Добавить ромки',saveTitle:'Сохранение игры',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
-      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
+      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',stateTitle:'Состояния игры',stateHint:'Автоснимок делается каждые 30 секунд. Он помогает вернуться назад, если игра зависла или ты забыл сохраниться. Загрузка возвращает и сохранение игры.',slot_auto:'Авто',slot_old:'Старше (5+ мин)',slot_session:'Прошлый сеанс',slot_manual:'Моя ячейка',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Меню ☰ → «Состояния игры» вернёт его.`,speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
       soundTitle:'Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
       soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
       saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
@@ -171,7 +180,7 @@ b.on{background:#5a5a68}
       errLoop:'Ошибка эмуляции: '},
     en:{open:'Open the ☰ menu and pick a game',libTitle:'ROM library',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
       add:'Add ROMs',saveTitle:'Game save',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
-      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
+      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',stateTitle:'Game states',stateHint:'An automatic snapshot is taken every 30 seconds. It lets you go back if the game freezes or you forgot to save. Loading also restores the game save.',slot_auto:'Auto',slot_old:'Older (5+ min)',slot_session:'Previous session',slot_manual:'My slot',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ☰ → “Game states” to restore it.`,speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
       soundTitle:'Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
       soundHint:'If your browser does not play sound, press this button again.',
       saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
@@ -196,7 +205,7 @@ b.on{background:#5a5a68}
   }
   document.querySelectorAll('.lang').forEach(b=>b.onclick=()=>{
     lang=b.dataset.lang;try{localStorage.setItem('lang',lang)}catch{}
-    applyLang();renderLib();
+    applyLang();renderLib();if(started)refreshStates();
   });
   applyLang();
   const curSpeed=()=>boost?4:speed;
@@ -214,7 +223,7 @@ b.on{background:#5a5a68}
 
   // Боковая панель: на ПК открывается при наведении, везде по кнопке ☰
   let pinned=false;
-  const setPanel=(open,pin=false)=>{pinned=open&&pin;panel.classList.toggle('open',open);shade.classList.toggle('on',pinned)};
+  const setPanel=(open,pin=false)=>{pinned=open&&pin;panel.classList.toggle('open',open);shade.classList.toggle('on',pinned);if(open&&started)refreshStates()};
   const maybeClose=e=>{if(e.pointerType!=='mouse')return;setTimeout(()=>{
     if(!pinned&&![panel,menu,edge].some(x=>x.matches(':hover')))setPanel(false)},150)};
   menu.onclick=()=>setPanel(!(panel.classList.contains('open')&&pinned),true);
@@ -267,7 +276,7 @@ b.on{background:#5a5a68}
     try{localStorage.setItem(key,b64(saveBytes()))}catch{msg.textContent=t('saveFull')}
   }
   function flush(){if(saving&&dirtyAt)persist()}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(started)autoSnap()}});
   addEventListener('pagehide',flush);
   exp.onclick=()=>{
     const a=document.createElement('a');
@@ -291,12 +300,16 @@ b.on{background:#5a5a68}
     if(!gb.check_rom()){msg.textContent=t('mbc');return}
     gb.set_time(nowSec()); gb.start(); gb.set_buttons(btn); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');
+    gameId=data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
+    lastAuto=null; lastOldAt=Date.now(); firstSnap=true; snapAt=performance.now();
+    statebox.style.display='block';
     saving=!!gb.has_battery(); saves.style.display=saving?'flex':'none';
     if(saving){
-      key='save:'+data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
+      key='save:'+gameId;
       try{const s=localStorage.getItem(key);if(s)loadBytes(unb64(s))}catch{}
     }
     setPanel(false);
+    announceSnap();
     if(!started){started=true;requestAnimationFrame(now=>{last=statT=now;frame(now)})}
   }
 
@@ -304,13 +317,17 @@ b.on{background:#5a5a68}
   let db=null;
   try{
     db=await new Promise((res,rej)=>{
-      const r=indexedDB.open('gb-library',1);
-      r.onupgradeneeded=()=>r.result.createObjectStore('roms',{keyPath:'name'});
+      const r=indexedDB.open('gb-library',2);
+      r.onupgradeneeded=()=>{
+        const d=r.result;
+        if(!d.objectStoreNames.contains('roms'))d.createObjectStore('roms',{keyPath:'name'});
+        if(!d.objectStoreNames.contains('states'))d.createObjectStore('states',{keyPath:'id'});
+      };
       r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
     });
   }catch{}
-  const store=(mode,fn)=>new Promise((res,rej)=>{
-    const t=db.transaction('roms',mode),q=fn(t.objectStore('roms'));
+  const store=(mode,fn,table='roms')=>new Promise((res,rej)=>{
+    const t=db.transaction(table,mode),q=fn(t.objectStore(table));
     t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);
   });
   async function renderLib(){
@@ -353,6 +370,71 @@ b.on{background:#5a5a68}
   };
   renderLib();
 
+  // Состояния игры: снимок всего эмулятора. Автоматически каждые 30 с, плюс ячейки «Старше», «Прошлый сеанс» и ручная.
+  const stateBytes=()=>{const n=gb.state_save();return n?new Uint8Array(gb.memory.buffer,gb.state_ptr(),n).slice():null};
+  const putState=(slot,data,time)=>store('readwrite',s=>s.put({id:gameId+'|'+slot,game:gameId,slot,time,data}),'states');
+  const getStates=async()=>db?(await store('readonly',s=>s.getAll(),'states')).filter(r=>r.game===gameId):[];
+  function ago(time){
+    const m=Math.floor((Date.now()-time)/60000);
+    if(m<1)return t('agoNow');
+    if(m<60)return t('agoMin',m);
+    if(m<1440)return t('agoHour',Math.floor(m/60));
+    return t('agoDay',Math.floor(m/1440));
+  }
+  async function autoSnap(){
+    if(snapBusy||!db||!started)return;
+    const data=stateBytes(); if(!data)return;
+    snapBusy=true;
+    try{
+      const time=Date.now();
+      if(firstSnap){
+        // первый снимок сеанса: прошлое «авто» не теряем, оно становится ячейкой «Прошлый сеанс»
+        firstSnap=false;
+        const prev=(await getStates()).find(r=>r.slot==='auto');
+        if(prev)await putState('session',prev.data,prev.time);
+      }else if(lastAuto&&lastAuto.time-lastOldAt>=300000){
+        await putState('old',lastAuto.data,lastAuto.time); lastOldAt=lastAuto.time;
+      }
+      await putState('auto',data,time); lastAuto={data,time};
+    }catch{}
+    snapBusy=false;
+  }
+  function loadSlot(rec){
+    const d=rec.data, p=gb.state_buffer(d.length);
+    new Uint8Array(gb.memory.buffer,p,d.length).set(d);
+    if(!gb.state_load()){msg.textContent=t('stateBad');return}
+    audioRead=audioWrite=0; gb.set_buttons(btn);
+    msg.textContent=t('stateLoaded'); setPanel(false);
+  }
+  async function refreshStates(){
+    if(!started||!db)return;
+    const by=Object.fromEntries((await getStates()).map(r=>[r.slot,r]));
+    stateList.replaceChildren(...['auto','old','session','manual'].map(slot=>{
+      const row=document.createElement('div'),b=document.createElement('button'),rec=by[slot];
+      row.className='game';
+      b.textContent=t('slot_'+slot)+' · '+(rec?ago(rec.time):'—'); b.disabled=!rec; if(rec)b.onclick=()=>loadSlot(rec);
+      row.append(b);
+      if(slot==='manual'){
+        const save=document.createElement('button');
+        save.textContent=t('stateSave');
+        save.onclick=async()=>{
+          const data=stateBytes(); if(!data)return;
+          try{await putState('manual',data,Date.now());msg.textContent=t('stateSaved')}catch{msg.textContent=t('noSpace')}
+          refreshStates();
+        };
+        row.append(save);
+      }
+      return row;
+    }));
+  }
+  async function announceSnap(){
+    try{
+      const recs=await getStates();
+      if(recs.length){const r=recs.reduce((a,b)=>b.time>a.time?b:a);msg.textContent=t('hasSnap',ago(r.time))}
+    }catch{}
+    refreshStates();
+  }
+
   function frame(now){
     try{
       gb.set_time(nowSec());
@@ -363,6 +445,7 @@ b.on{background:#5a5a68}
       while(acc>=16.74&&n<8){gb.run_frame();if(sp===1)queueAudio();acc-=16.74;n++}
       if(acc>=16.74)acc=0; // отставание не копим
       statFrames+=n; statMs+=performance.now()-t0;
+      if(now-snapAt>=30000){snapAt=now;autoSnap()}
       if(now-statT>=1000){
         if(showFps)fps.textContent=`${(statFrames*1000/(now-statT)).toFixed(1)} FPS · ${(statMs/Math.max(statFrames,1)).toFixed(2)} ${t('ms')}`+(sp>1?` · ${sp}×`:'');
         statT=now;statFrames=0;statMs=0;

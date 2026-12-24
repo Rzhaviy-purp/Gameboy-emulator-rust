@@ -406,3 +406,10 @@ impl Apu {
         (left * left_gain / 32.0, right * right_gain / 32.0)
     }
 }
+
+crate::impl_state!(Square; enabled, dac, duty_pos, timer, length, length_enable, frequency, volume, envelope_period,
+    envelope_timer, envelope_add, sweep_shadow, sweep_timer, sweep_enabled, sweep_negate_used);
+crate::impl_state!(Wave; enabled, dac, timer, length, length_enable, frequency, position);
+crate::impl_state!(Noise; enabled, dac, timer, length, length_enable, lfsr, volume, envelope_period, envelope_timer, envelope_add);
+crate::impl_state!(Apu; regs, square1, square2, wave, noise, powered, frame_counter, frame_step, sample_phase,
+    acc_l, acc_r, acc_n, mix_div, lp_l, lp_r, hp_l, hp_r);

@@ -98,3 +98,5 @@ impl Bus {
         self.fb[ly * 160..ly * 160 + 160].copy_from_slice(&out);
     }
 }
+
+crate::impl_state!(Ppu; dot, ly, wly, line);

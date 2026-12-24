@@ -229,3 +229,5 @@ impl Cpu {
         }
     }
 }
+
+crate::impl_state!(Cpu; r, sp, pc, ime, ei_delay, halted, halt_bug);

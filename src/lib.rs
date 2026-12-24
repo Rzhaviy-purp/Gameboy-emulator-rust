@@ -1,12 +1,37 @@
 pub mod apu;
 pub mod bus;
 pub mod cart;
+pub mod state;
 pub mod cpu;
 pub mod ppu;
 
 pub struct GameBoy { pub cpu: cpu::Cpu, pub bus: bus::Bus }
 
 impl GameBoy {
+    /// Снимок всего состояния (процессор, память, графика, звук, картридж).
+    pub fn save_state(&self) -> Vec<u8> {
+        use state::State;
+        let mut w = b"GBST".to_vec();
+        w.push(1);
+        self.bus.cart.rom_id().save(&mut w);
+        self.cpu.save(&mut w);
+        self.bus.save(&mut w);
+        w
+    }
+    /// Загружает снимок. Возвращает false, если он от другой игры или повреждён (тогда состояние не меняется).
+    pub fn load_state(&mut self, d: &[u8]) -> bool {
+        use state::State;
+        if d.len() != self.save_state().len() || &d[..4] != b"GBST" || d[4] != 1 { return false; }
+        let mut r = state::R::new(&d[5..]);
+        let mut id = 0u32;
+        id.load(&mut r);
+        if id != self.bus.cart.rom_id() { return false; }
+        self.cpu.load(&mut r);
+        self.bus.load(&mut r);
+        self.bus.apu.clear_samples();
+        self.bus.cart.dirty = true; // чтобы ОЗУ картриджа сохранилось заново
+        r.ok
+    }
     pub fn new(rom: &[u8]) -> Self { GameBoy { cpu: cpu::Cpu::new(), bus: bus::Bus::new(rom) } }
     pub fn run(&mut self, mcycles: u32) {
         let mut done = 0;
@@ -115,5 +140,30 @@ pub extern "C" fn save_load() -> u8 {
     unsafe {
         let d = (*std::ptr::addr_of!(SAVE)).clone();
         (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| g.bus.cart.load_data(&d) as u8)
+    }
+}
+
+static mut SNAP: Vec<u8> = Vec::new();
+/// Снимок состояния: готовит данные и возвращает их длину (читаются через state_ptr).
+#[no_mangle]
+pub extern "C" fn state_save() -> usize {
+    unsafe {
+        let d = (*std::ptr::addr_of!(GB)).as_ref().map_or(Vec::new(), |g| g.save_state());
+        *std::ptr::addr_of_mut!(SNAP) = d;
+        (*std::ptr::addr_of!(SNAP)).len()
+    }
+}
+#[no_mangle]
+pub extern "C" fn state_ptr() -> *const u8 { unsafe { (*std::ptr::addr_of!(SNAP)).as_ptr() } }
+#[no_mangle]
+pub extern "C" fn state_buffer(len: usize) -> *mut u8 {
+    unsafe { let r = &mut *std::ptr::addr_of_mut!(SNAP); r.clear(); r.resize(len, 0); r.as_mut_ptr() }
+}
+/// Загружает снимок из буфера. 1 при успехе.
+#[no_mangle]
+pub extern "C" fn state_load() -> u8 {
+    unsafe {
+        let d = (*std::ptr::addr_of!(SNAP)).clone();
+        (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| g.load_state(&d) as u8)
     }
 }

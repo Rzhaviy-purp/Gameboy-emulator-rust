@@ -125,12 +125,12 @@ impl Apu {
             0x0C => self.regs[i] | 0x9F,
             0x0D => 0xFF,
             0x0E => self.regs[i] | 0xBF,
-            0x10 => self.regs[i] | 0x3F,
-            0x11 => 0xFF,
-            0x12 => self.regs[i] | 0x00,
-            0x13 => 0xFF,
-            0x14 => self.regs[i] | 0xBF,
-            0x15 => 0xFF,
+            0x10 => 0xFF,                // NR41 (только запись)
+            0x11 => self.regs[i] | 0x00, // NR42
+            0x12 => self.regs[i] | 0x00, // NR43
+            0x13 => self.regs[i] | 0xBF, // NR44
+            0x14 => self.regs[i] | 0x00, // NR50
+            0x15 => self.regs[i] | 0x00, // NR51
             0x16 => 0x70 | ((self.powered as u8) << 7)
                 | ((self.square1.enabled as u8) << 0)
                 | ((self.square2.enabled as u8) << 1)

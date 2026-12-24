@@ -256,26 +256,29 @@ b.on{background:#5a5a68}
   addEventListener('blur',()=>{boost=false;for(const c of held)press(keys[c],false);held.clear()});
 
   // Сохранения игр: ОЗУ картриджа в localStorage
-  const ram=()=>new Uint8Array(gb.memory.buffer,gb.ram_ptr(),gb.ram_len());
+  // Сохранение = ОЗУ картриджа и (если есть) часы реального времени: формирует и читает Rust.
+  const nowSec=()=>Date.now()/1000;
+  const saveBytes=()=>{const n=gb.save_prepare();return new Uint8Array(gb.memory.buffer,gb.save_ptr(),n).slice()};
+  const loadBytes=d=>{const p=gb.save_buffer(d.length);new Uint8Array(gb.memory.buffer,p,d.length).set(d);return !!gb.save_load()};
   const b64=u=>{let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)};
   const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   function persist(){
     dirtyAt=0;
-    try{localStorage.setItem(key,b64(ram()))}catch{msg.textContent=t('saveFull')}
+    try{localStorage.setItem(key,b64(saveBytes()))}catch{msg.textContent=t('saveFull')}
   }
   function flush(){if(saving&&dirtyAt)persist()}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
   addEventListener('pagehide',flush);
   exp.onclick=()=>{
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([ram().slice()]));a.download=name+'.sav';a.click();
+    a.href=URL.createObjectURL(new Blob([saveBytes()]));a.download=name+'.sav';a.click();
   };
   imp.onclick=()=>impfile.click();
   impfile.onchange=async()=>{
     const d=new Uint8Array(await impfile.files[0].arrayBuffer());
     impfile.value='';
-    if(d.length!==gb.ram_len()){msg.textContent=t('saveBadSize');return}
-    ram().set(d);persist();msg.textContent=t('saveLoaded');
+    if(!loadBytes(d)){msg.textContent=t('saveBadSize');return}
+    persist();msg.textContent=t('saveLoaded');
   };
 
   // Запуск ромки
@@ -286,12 +289,12 @@ b.on{background:#5a5a68}
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent=t('mbc');return}
-    gb.start(); gb.set_buttons(btn); msg.removeAttribute('data-i18n'); msg.textContent='';
+    gb.set_time(nowSec()); gb.start(); gb.set_buttons(btn); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');
     saving=!!gb.has_battery(); saves.style.display=saving?'flex':'none';
     if(saving){
       key='save:'+data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
-      try{const s=localStorage.getItem(key);if(s){const d=unb64(s);if(d.length===gb.ram_len())ram().set(d)}}catch{}
+      try{const s=localStorage.getItem(key);if(s)loadBytes(unb64(s))}catch{}
     }
     setPanel(false);
     if(!started){started=true;requestAnimationFrame(now=>{last=statT=now;frame(now)})}
@@ -352,6 +355,7 @@ b.on{background:#5a5a68}
 
   function frame(now){
     try{
+      gb.set_time(nowSec());
       const sp=curSpeed();
       if(sp!==prevSp){if(sp===1)audioRead=audioWrite=0;prevSp=sp}
       acc+=Math.min(now-last,100)*sp; last=now;

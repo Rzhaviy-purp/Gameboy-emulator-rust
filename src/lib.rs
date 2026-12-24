@@ -20,6 +20,8 @@ impl GameBoy {
 // Простой интерфейс для браузера без сторонних библиотек.
 static mut ROM: Vec<u8> = Vec::new();
 static mut GB: Option<GameBoy> = None;
+static mut SAVE: Vec<u8> = Vec::new();
+static mut NOW: u64 = 0;
 
 #[no_mangle]
 pub extern "C" fn rom_buffer(len: usize) -> *mut u8 {
@@ -27,7 +29,11 @@ pub extern "C" fn rom_buffer(len: usize) -> *mut u8 {
 }
 #[no_mangle]
 pub extern "C" fn start() {
-    unsafe { *std::ptr::addr_of_mut!(GB) = Some(GameBoy::new(&*std::ptr::addr_of!(ROM))); }
+    unsafe {
+        let mut g = GameBoy::new(&*std::ptr::addr_of!(ROM));
+        g.bus.cart.init_clock(NOW);
+        *std::ptr::addr_of_mut!(GB) = Some(g);
+    }
 }
 #[no_mangle]
 pub extern "C" fn run_frame() {
@@ -63,7 +69,7 @@ pub extern "C" fn ram_len() -> usize {
 }
 #[no_mangle]
 pub extern "C" fn has_battery() -> u8 {
-    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (g.bus.cart.battery && !g.bus.cart.ram.is_empty()) as u8) }
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (g.bus.cart.battery && (!g.bus.cart.ram.is_empty() || g.bus.cart.has_rtc())) as u8) }
 }
 /// 1, если ОЗУ менялось с прошлого вызова.
 #[no_mangle]
@@ -78,4 +84,36 @@ pub extern "C" fn audio_ptr() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn audio_len() -> usize {
     unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.apu.samples_len()) }
+}
+/// Текущее время (секунды Unix). Браузер вызывает перед запуском и каждый кадр.
+#[no_mangle]
+pub extern "C" fn set_time(now: f64) {
+    unsafe {
+        NOW = if now > 0.0 { now as u64 } else { 0 };
+        if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.cart.set_now(NOW); }
+    }
+}
+/// Готовит сохранение (ОЗУ и часы) и возвращает его длину; данные читаются через save_ptr.
+#[no_mangle]
+pub extern "C" fn save_prepare() -> usize {
+    unsafe {
+        let data = (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(Vec::new(), |g| g.bus.cart.save_data());
+        *std::ptr::addr_of_mut!(SAVE) = data;
+        (*std::ptr::addr_of!(SAVE)).len()
+    }
+}
+#[no_mangle]
+pub extern "C" fn save_ptr() -> *const u8 { unsafe { (*std::ptr::addr_of!(SAVE)).as_ptr() } }
+/// Выделяет буфер под загружаемое сохранение.
+#[no_mangle]
+pub extern "C" fn save_buffer(len: usize) -> *mut u8 {
+    unsafe { let r = &mut *std::ptr::addr_of_mut!(SAVE); r.clear(); r.resize(len, 0); r.as_mut_ptr() }
+}
+/// Применяет сохранение из буфера. 1, если размер подошёл к игре.
+#[no_mangle]
+pub extern "C" fn save_load() -> u8 {
+    unsafe {
+        let d = (*std::ptr::addr_of!(SAVE)).clone();
+        (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| g.bus.cart.load_data(&d) as u8)
+    }
 }

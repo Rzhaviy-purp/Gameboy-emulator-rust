@@ -13,14 +13,15 @@ A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running i
 - Sharp SM83 CPU with interrupts and timer. Passes all 11 Blargg `cpu_instrs` tests and the combined ROM.
 - Graphics: background, window, sprites and palettes (renders `dmg-acid2` correctly).
 - Cartridges: ROM only, MBC1, MBC3 and MBC5.
-- Battery saves, stored in the browser and exportable as standard `.sav` files.
+- Real-time clock for MBC3 cartridges (Pokémon Gold, Silver, Crystal). It keeps counting while the page is closed.
+- Battery saves, stored in the browser and exportable as standard `.sav` files (the clock is stored in the same format as in BGB and VBA-M).
 - Sound: a first version of the DMG audio unit (two square channels, wave and noise) through Web Audio. Expect imperfections.
 - Touch controls for phones and keyboard controls for desktop.
 - ROM library kept in the browser, so you do not have to pick the file again.
 - Fast-forward (2×, 4×, or hold Space) and an optional FPS counter.
 - Interface in English and Russian (switch in the side menu).
 
-Not supported yet: Game Boy Color, Game Boy Advance, MBC2, the MBC3 real-time clock, accurate timing for tricky games. See [roadmap.md](roadmap.md).
+Not supported yet: Game Boy Color, Game Boy Advance, MBC2, accurate timing for tricky games.
 
 ## How to use
 

@@ -1,5 +1,4 @@
 # Эмулятор Game Boy на Rust
-## [Лицензия](LICENSE)
 
 [English](README.md) | **Русский**
 
@@ -88,4 +87,6 @@ cargo test --release
 
 ## Благодарности
 
-Документация: [Pan Docs](https://gbdev.io/pandocs). Тестовые ромки: Shay Green (Blargg), Matt Currie (dmg-acid2).
+Документация: [Pan Docs](https://gbdev.io/pandocs). Тестовые ромки: [Shay Green (Blargg)](https://github.com/retrio/gb-test-roms), [Matt Currie (dmg-acid2)](https://github.com/mattcurrie/dmg-acid2).
+
+## [Лицензия](LICENSE)

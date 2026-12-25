@@ -80,7 +80,7 @@ python3 -m http.server -d web 8000   # открой http://localhost:8000
 cargo test --release
 ```
 
-Включает автотесты в `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`).
+Включает автотесты в `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`, `state.rs`, `rtc.rs`).
 
 Тестовых ромок в репозитории нет:
 

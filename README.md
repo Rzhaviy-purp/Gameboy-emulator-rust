@@ -81,7 +81,7 @@ Pushing to `main` builds and publishes the site with GitHub Actions (GitHub Page
 cargo test --release
 ```
 
-Includes automated tests in `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`).
+Includes automated tests in `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`, `state.rs`, `rtc.rs`).
 
 Test ROMs are not stored in the repository:
 

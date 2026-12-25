@@ -1,10 +1,18 @@
-# Game Boy emulator in Rust
+<div align="center">
+
+# Game Boy Emulator in Rust
 
 **English** | [Русский](README.ru.md)
 
-A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running in the browser, on both desktop and phone. No installation: open the page, add your own ROM and play.
+[![Play Online](https://shields.io)](https://github.io)
 
-**Play:** https://rzhaviy-purp.github.io/Gameboy-emulator-rust/
+![Rust](https://shields.io)
+![WebAssembly](https://shields.io)
+![License: MIT](https://shields.io)
+
+A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running directly in your browser on desktop and mobile.
+
+</div>
 
 > Early-stage project. It is tested with Blargg's CPU tests and dmg-acid2, but compatibility with real games has not been tested broadly.
 

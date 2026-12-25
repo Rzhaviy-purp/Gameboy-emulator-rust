@@ -188,7 +188,7 @@ canvas {
 .ab {
   display: flex;
   gap: 17px;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
   transform: rotate(-25deg);
   padding-right: 3px;
@@ -249,7 +249,7 @@ b.on {
 
 #button-labels {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   margin: -8px 12px 0;
   color: #5e5967;
   font-size: 9px;
@@ -543,6 +543,28 @@ b.on {
     margin-top: 12px;
   }
 }
+
+/* Символы и подписи по центру кнопок */
+.dpad b, .ab b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.ab b { rotate: 25deg; }
+.ss { padding-bottom: 18px; }
+.ss b { position: relative; }
+.ss b::after {
+  display: block;
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  translate: -50% 0;
+  color: #5e5967;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
 </style>
 </head>
 
@@ -591,15 +613,10 @@ b.on {
     </div>
 
     <div class="ss">
-      <b data-k="6">Select</b>
-      <b data-k="7">Start</b>
+      <b data-k="6" data-label="SELECT">Select</b>
+      <b data-k="7" data-label="START">Start</b>
     </div>
 
-  </div>
-
-  <div id="button-labels">
-    <span>SELECT</span>
-    <span>START</span>
   </div>
 
   <div id="speaker">

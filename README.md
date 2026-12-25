@@ -33,6 +33,8 @@ A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running d
 - Save states: an automatic snapshot every 30 seconds plus an older one, a previous-session one and a manual slot, so you can roll back if a game freezes or you forgot to save.
 - Fast-forward (2×, 4×, or hold Space) and an optional FPS counter.
 - Interface in English and Russian (switch in the side menu).
+- Widescreen rendering support (e.g., for Pokémon Yellow).
+>The widescreen display isn't quite fully functional yet.
 
 Not supported yet: Game Boy Color, Game Boy Advance, MBC2, accurate timing for tricky games.
 
@@ -79,6 +81,8 @@ Pushing to `main` builds and publishes the site with GitHub Actions (GitHub Page
 cargo test --release
 ```
 
+Includes automated tests in `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`). Test ROMs are not stored in the repository:
+
 Test ROMs are not stored in the repository:
 
 - Put the ROMs from [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms) (`cpu_instrs`) into `roms/`. The test runs each of them and checks for "Passed".
@@ -92,11 +96,13 @@ Test ROMs are not stored in the repository:
 | `src/bus.rs` | memory map, timer, joypad |
 | `src/ppu.rs` | graphics |
 | `src/apu.rs` | sound |
-| `src/cart.rs` | cartridges, bank controllers, real-time clock |
+| `src/cart.rs` | cartridges and bank controllers |
+| `src/rtc.rs` | real-time clock (MBC3) |
 | `src/state.rs` | save states (serialization) |
+| `src/widescreen.rs` | widescreen rendering (Pokémon Yellow) |
 | `src/lib.rs` | functions exported to the browser |
 | `web/index.html` | the whole interface |
-| `tests/` | Blargg and dmg-acid2 tests |
+| `tests/` | Blargg, dmg-acid2, and widescreen tests |
 
 ## Acknowledgements
 

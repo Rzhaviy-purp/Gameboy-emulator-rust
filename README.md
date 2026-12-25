@@ -4,11 +4,14 @@
 
 **English** | [Русский](README.ru.md)
 
-[![Play Online](https://shields.io)](https://github.io)
+<div align="center">
 
-![Rust](https://shields.io)
-![WebAssembly](https://shields.io)
-![License: MIT](https://shields.io)
+[![Play Online](https://shields.io)](https://github.io)
+[![Rust](https://shields.io)](https://rust-lang.org)
+[![WebAssembly](https://shields.io)](https://webassembly.org)
+[![License: MIT](https://shields.io)](LICENSE)
+
+</div>
 
 A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running directly in your browser on desktop and mobile.
 

@@ -1,4 +1,5 @@
 # Эмулятор Game Boy на Rust
+## [Лицензия](LICENSE)
 
 [English](README.md) | **Русский**
 

@@ -4,7 +4,7 @@
 
 [English](README.md) | **Русский**
 
-![Static Badge](https://img.shields.io/badge/Play_Online-GitHub_Pages-2ea44f?style=for-the-badge&logo=github&logoColor=white)
+![Static Badge](https://img.shields.io/badge/Play_Online-GitHub_Pages-2ea44f?style=for-the-badge&logo=github&logoColor=white&link=https%3A%2F%2Frzhaviy-purp.github.io%2FGameboy-emulator-rust%2F)
 
 <div align="center">
   

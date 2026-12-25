@@ -1,102 +1,676 @@
-<!doctype html><html lang="ru"><meta charset="utf-8">
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Game Boy</title>
+
 <style>
-:root{color-scheme:dark}
-body{margin:0;padding:62px 12px 12px;background:#16161a;color:#ddd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;user-select:none;-webkit-user-select:none}
-canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;background:#e0f8d0;border-radius:6px}
-#msg{margin:0;min-height:1.2em;color:#e8b04a;text-align:center}
-#lib{display:flex;flex-direction:column;gap:6px;margin-top:10px;color:#999;font-size:14px}
-.game{display:flex;gap:6px}
-.game button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
-.game button:first-child{flex:1;text-align:left}
-#menu{position:fixed;top:10px;left:10px;z-index:30;width:44px;height:44px;border:0;border-radius:10px;background:#2b2b33;color:#ddd;font-size:20px;cursor:pointer}
-#edge{position:fixed;left:0;top:0;bottom:0;width:10px;z-index:20}
-#shade{position:fixed;inset:0;background:#0008;z-index:24;display:none}
-#shade.on{display:block}
-#panel{position:fixed;top:0;bottom:0;left:0;width:min(340px,85vw);box-sizing:border-box;padding:64px 16px 16px;background:#1f1f26;z-index:25;overflow-y:auto;transform:translateX(-105%);transition:transform .2s;box-shadow:4px 0 16px #0006}
-#panel.open{transform:none}
-#panel h2{font-size:15px;margin:18px 0 6px}
-#panel h2:first-of-type{margin-top:0}
-#widebox{display:none}
-#wideList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-#wideList button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}
-#wideList button.on{background:#4a6a8a}
-#statebox{display:none}
-#stateList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.game button:disabled{opacity:.4;cursor:default}
-#saves{display:none;flex-direction:column}
-#panel .row{display:flex;gap:8px;flex-wrap:wrap}
-#panel .btn,#panel .lang{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-#panel .lang.on,#panel .spd.on{background:#4a6a8a}
-#fps{position:fixed;top:14px;right:12px;z-index:10;font:12px ui-monospace,Consolas,monospace;color:#9bbc0f;opacity:.85;display:none;pointer-events:none;text-shadow:0 0 3px #000}
-#panel .hint{text-align:left}
-.vol{width:min(100%,480px);display:flex;align-items:center;gap:8px;opacity:.4;transition:opacity .2s;color:#999;font-size:14px}
-.vol:hover,.vol:focus-within,.vol:active{opacity:1}
-.vol input{width:96px;height:18px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
-.vol input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#555}
-.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;background:#aaa}
-.vol input::-moz-range-track{height:3px;border-radius:2px;background:#555}
-.vol input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#aaa}
-#pad{width:min(100%,480px);display:grid;grid-template-columns:1fr 1fr;gap:16px;touch-action:none}
-.dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;aspect-ratio:1;max-width:190px}
-.ab{display:flex;gap:14px;justify-content:flex-end;align-items:center}
-.ss{grid-column:1/3;display:flex;gap:16px;justify-content:center}
-b{display:flex;align-items:center;justify-content:center;background:#2b2b33;border-radius:12px;font-size:18px;min-height:56px;min-width:56px;touch-action:none}
-.ab b{border-radius:50%;width:72px;height:72px}
-.ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
-b.on{background:#5a5a68}
-.hint{margin:0;font-size:13px;color:#888;text-align:center}
+:root {
+  color-scheme: dark;
+  --shell: #c8c5ce;
+  --shell-light: #e1dee5;
+  --shell-dark: #a6a3ad;
+  --ink: #34313d;
+  --muted: #77727f;
+  --purple: #77708a;
+  --red: #87364c;
+  --lcd: #9bbc0f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 26px 12px 32px;
+  background:
+    radial-gradient(ellipse at 50% 20%, #303039 0%, #1b1b21 55%, #111115 100%);
+  color: #ddd;
+  font: 15px system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Корпус Game Boy */
+
+#device {
+  width: min(100%, 510px);
+  padding: 25px 28px 30px;
+  position: relative;
+  border-radius: 28px 28px 58px 28px;
+  background: linear-gradient(135deg, var(--shell-light), var(--shell) 48%, #bcb9c5);
+  border: 1px solid #e8e5ed;
+  box-shadow:
+    0 2px 3px #ffffffaa inset,
+    0 -5px 10px #77727f44 inset,
+    0 20px 45px #0008,
+    0 5px 12px #0006;
+}
+
+/* Верхняя надпись */
+
+#brand {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 0 17px 5px;
+  color: #44404e;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -1px;
+  font-size: 23px;
+  text-shadow: 1px 1px #ffffff99;
+}
+
+#brand small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+/* Рамка экрана */
+
+#screen-frame {
+  padding: 23px 22px 25px;
+  border-radius: 13px 13px 34px 13px;
+  background: linear-gradient(145deg, #55515e, #292832 70%);
+  box-shadow:
+    0 3px 5px #fff5,
+    0 4px 9px #0006 inset,
+    0 1px 2px #000;
+}
+
+#screen-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -13px 2px 10px;
+  color: #c5c0cc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+#screen-label span:last-child {
+  color: #d68b9d;
+  font-style: italic;
+}
+
+#lcd-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 100px;
+  overflow: hidden;
+  border: 3px solid #17171b;
+  border-radius: 3px;
+  background: #0d100b;
+  box-shadow: 0 0 0 2px #77727f;
+}
+
+canvas {
+  display: block;
+  width: min(100%, 480px);
+  aspect-ratio: 160/144;
+  image-rendering: pixelated;
+  background: #e0f8d0;
+}
+
+/* Надпись под экраном */
+
+#screen-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 13px;
+  color: #d0cbd5;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+#screen-bottom i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d58a9b;
+  box-shadow: 0 0 5px #e58ba8;
+}
+
+/* Органы управления */
+
+#controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 17px;
+  padding: 27px 3px 0;
+}
+
+.dpad {
+  display: grid;
+  grid-template: repeat(3, 43px) / repeat(3, 43px);
+  justify-content: start;
+  gap: 0;
+  aspect-ratio: auto;
+  max-width: none;
+  filter: drop-shadow(0 3px 2px #77727f88);
+}
+
+.dpad b {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 3px;
+  background: linear-gradient(145deg, #45434d, #24232b);
+  color: #17161c;
+  font-size: 22px;
+  text-shadow: 0 1px #777;
+  box-shadow:
+    0 1px 2px #fff3 inset,
+    0 -2px 3px #0008 inset;
+  cursor: pointer;
+}
+
+.dpad b[data-k="2"] { border-radius: 5px 5px 2px 2px; }
+.dpad b[data-k="3"] { border-radius: 2px 2px 5px 5px; }
+.dpad b[data-k="1"] { border-radius: 5px 2px 2px 5px; }
+.dpad b[data-k="0"] { border-radius: 2px 5px 5px 2px; }
+
+.ab {
+  display: flex;
+  gap: 17px;
+  justify-content: flex-end;
+  align-items: center;
+  transform: rotate(-25deg);
+  padding-right: 3px;
+}
+
+.ab b {
+  width: 65px;
+  height: 65px;
+  min-width: 65px;
+  min-height: 65px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #a94c64, #762b43);
+  color: #e8b8c4;
+  font-size: 19px;
+  font-weight: 800;
+  box-shadow:
+    0 4px 2px #5b2538,
+    0 5px 5px #0004,
+    0 1px 2px #ffffff55 inset;
+  cursor: pointer;
+}
+
+b.on {
+  filter: brightness(1.35);
+  transform: translateY(2px);
+  box-shadow: 0 1px 1px #0008 inset;
+}
+
+.ss {
+  grid-column: 1/3;
+  display: flex;
+  gap: 22px;
+  justify-content: center;
+  align-items: center;
+  padding: 7px 0 0;
+}
+
+.ss b {
+  min-height: 13px;
+  min-width: 58px;
+  height: 13px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background: linear-gradient(#625e6c, #393641);
+  color: #514c5a;
+  font-size: 0;
+  transform: rotate(-25deg);
+  box-shadow: 0 2px 2px #77727f, 0 3px 3px #0004;
+  cursor: pointer;
+}
+
+.ss b::after {
+  content: attr(data-label);
+  display: none;
+}
+
+/* Подписи кнопок */
+
+#button-labels {
+  display: flex;
+  justify-content: space-between;
+  margin: -8px 12px 0;
+  color: #5e5967;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+#button-labels span:last-child {
+  margin-right: 15px;
+}
+
+/* Декоративный динамик */
+
+#speaker {
+  width: 104px;
+  height: 65px;
+  margin: 18px 8px 0 auto;
+  transform: rotate(-25deg);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  padding: 3px;
+}
+
+#speaker i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #888491;
+  box-shadow: 0 1px 1px #fff8, 0 -1px 1px #777 inset;
+}
+
+/* Сообщения и громкость */
+
+#msg {
+  margin: 0;
+  min-height: 1.2em;
+  color: #e8b04a;
+  text-align: center;
+  font-size: 13px;
+  max-width: min(100%, 510px);
+}
+
+.vol {
+  width: min(100%, 480px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: .55;
+  transition: opacity .2s;
+  color: #aaa;
+  font-size: 14px;
+}
+
+.vol:hover, .vol:focus-within, .vol:active { opacity: 1; }
+
+.vol input {
+  width: 110px;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.vol input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: #555;
+}
+
+.vol input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #aaa;
+}
+
+.vol input::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: #555;
+}
+
+.vol input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #aaa;
+}
+
+/* Меню */
+
+#menu {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff18;
+  border-radius: 10px;
+  background: #2b2b33;
+  color: #ddd;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+#edge {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 20;
+}
+
+#shade {
+  position: fixed;
+  inset: 0;
+  background: #0008;
+  z-index: 24;
+  display: none;
+}
+
+#shade.on { display: block; }
+
+#panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(340px, 85vw);
+  box-sizing: border-box;
+  padding: 64px 16px 16px;
+  background: #1f1f26;
+  z-index: 25;
+  overflow-y: auto;
+  transform: translateX(-105%);
+  transition: transform .2s;
+  box-shadow: 4px 0 16px #0006;
+}
+
+#panel.open { transform: none; }
+
+#panel h2 {
+  font-size: 15px;
+  margin: 18px 0 6px;
+}
+
+#panel h2:first-of-type { margin-top: 0; }
+
+#widebox, #statebox { display: none; }
+
+#wideList, #stateList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#wideList button {
+  background: #2b2b33;
+  color: #ddd;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#wideList button.on { background: #4a6a8a; }
+
+#saves { display: none; flex-direction: column; }
+
+#panel .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#panel .btn, #panel .lang {
+  background: #2b2b33;
+  color: #ddd;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#panel .lang.on, #panel .spd.on { background: #4a6a8a; }
+
+#panel .hint {
+  text-align: left;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #888;
+}
+
+.game {
+  display: flex;
+  gap: 6px;
+}
+
+.game button {
+  background: #2b2b33;
+  color: #ddd;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.game button:first-child {
+  flex: 1;
+  text-align: left;
+}
+
+.game button:disabled { opacity: .4; cursor: default; }
+
+#lib {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  color: #999;
+  font-size: 14px;
+}
+
+#fps {
+  position: fixed;
+  top: 14px;
+  right: 12px;
+  z-index: 10;
+  font: 12px ui-monospace, Consolas, monospace;
+  color: #9bbc0f;
+  opacity: .85;
+  display: none;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: #888;
+  text-align: center;
+}
+
+/* Узкие экраны */
+
+@media (max-width: 420px) {
+  body { padding: 60px 8px 22px; }
+
+  #device {
+    padding: 19px 16px 24px;
+    border-radius: 22px 22px 45px 22px;
+  }
+
+  #screen-frame { padding: 18px 13px 19px; }
+
+  #brand { font-size: 20px; margin-bottom: 13px; }
+
+  #controls { gap: 7px; padding-top: 22px; }
+
+  .dpad {
+    grid-template: repeat(3, 38px) / repeat(3, 38px);
+  }
+
+  .ab { gap: 10px; }
+
+  .ab b {
+    width: 55px;
+    height: 55px;
+    min-width: 55px;
+    min-height: 55px;
+  }
+
+  #speaker {
+    transform: rotate(-25deg) scale(.85);
+    transform-origin: right center;
+    margin-top: 12px;
+  }
+}
 </style>
-<canvas id="lcd" width="160" height="144"></canvas>
-<p id="msg" data-i18n="open"></p>
+</head>
+
+<body>
+
 <button id="menu" aria-label="Menu">☰</button>
 <div id="edge"></div>
 <div id="shade"></div>
 <div id="fps"></div>
+
+<main id="device">
+
+  <div id="brand">
+    Nintendo <small>GAME BOY</small>
+  </div>
+
+  <section id="screen-frame">
+    <div id="screen-label">
+      <span>DOT MATRIX WITH STEREO SOUND</span>
+      <span>● POWER</span>
+    </div>
+
+    <div id="lcd-wrap">
+      <canvas id="lcd" width="160" height="144"></canvas>
+    </div>
+
+    <div id="screen-bottom">
+      <i></i>
+      DOT MATRIX GAME
+      <i></i>
+    </div>
+  </section>
+
+  <div id="controls">
+
+    <div class="dpad">
+      <b data-k="2" style="grid-area:1/2">▲</b>
+      <b data-k="1" style="grid-area:2/1">◀</b>
+      <b data-k="0" style="grid-area:2/3">▶</b>
+      <b data-k="3" style="grid-area:3/2">▼</b>
+    </div>
+
+    <div class="ab">
+      <b data-k="5">B</b>
+      <b data-k="4">A</b>
+    </div>
+
+    <div class="ss">
+      <b data-k="6">Select</b>
+      <b data-k="7">Start</b>
+    </div>
+
+  </div>
+
+  <div id="button-labels">
+    <span>SELECT</span>
+    <span>START</span>
+  </div>
+
+  <div id="speaker">
+    <i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+
+</main>
+
+<p id="msg" data-i18n="open"></p>
+
+<div class="vol">
+  <span aria-hidden="true">♪</span>
+  <input type="range" id="vol" min="0" max="100" step="1">
+</div>
+
 <aside id="panel">
   <h2>Язык / Language</h2>
-  <div class="row"><button class="lang" data-lang="ru">Русский</button><button class="lang" data-lang="en">English</button></div>
+  <div class="row">
+    <button class="lang" data-lang="ru">Русский</button>
+    <button class="lang" data-lang="en">English</button>
+  </div>
+
   <h2 data-i18n="libTitle"></h2>
   <p class="hint" data-i18n="libNote"></p>
   <button id="add" class="btn" data-i18n="add"></button>
   <input type="file" id="file" accept=".gb" multiple hidden>
   <div id="lib"></div>
+
   <div id="saves">
     <h2 data-i18n="saveTitle"></h2>
     <p class="hint" data-i18n="saveNote"></p>
-    <div class="row"><button id="exp" class="btn" data-i18n="exp"></button><button id="imp" class="btn" data-i18n="imp"></button></div>
+    <div class="row">
+      <button id="exp" class="btn" data-i18n="exp"></button>
+      <button id="imp" class="btn" data-i18n="imp"></button>
+    </div>
     <input type="file" id="impfile" accept=".sav" hidden>
   </div>
+
   <div id="widebox">
     <h2 data-i18n="wideTitle"></h2>
     <p class="hint" data-i18n="wideHint"></p>
     <div id="wideList"></div>
   </div>
+
   <div id="statebox">
     <h2 data-i18n="stateTitle"></h2>
     <p class="hint" data-i18n="stateHint"></p>
     <div id="stateList"></div>
   </div>
+
   <h2 data-i18n="soundTitle"></h2>
   <button id="audioToggle" class="btn" type="button"></button>
   <p class="hint" data-i18n="soundHint"></p>
+
   <h2 data-i18n="speedTitle"></h2>
-  <div class="row"><button class="btn spd" data-speed="1">1×</button><button class="btn spd" data-speed="2">2×</button><button class="btn spd" data-speed="4">4×</button></div>
+  <div class="row">
+    <button class="btn spd" data-speed="1">1×</button>
+    <button class="btn spd" data-speed="2">2×</button>
+    <button class="btn spd" data-speed="4">4×</button>
+  </div>
+
   <button id="fpsToggle" class="btn" type="button" style="margin-top:8px"></button>
   <p class="hint" data-i18n="speedHint"></p>
+
   <h2 data-i18n="keysTitle"></h2>
   <p class="hint" data-i18n="keysNote"></p>
 </aside>
-<div id="pad">
-  <div class="dpad">
-    <b data-k="2" style="grid-area:1/2">▲</b><b data-k="1" style="grid-area:2/1">◀</b>
-    <b data-k="0" style="grid-area:2/3">▶</b><b data-k="3" style="grid-area:3/2">▼</b>
-  </div>
-  <div class="ab"><b data-k="5">B</b><b data-k="4">A</b></div>
-  <div class="ss"><b data-k="6">Select</b><b data-k="7">Start</b></div>
-</div>
-<div class="vol"><span aria-hidden="true">♪</span><input type="range" id="vol" min="0" max="100" step="1"></div>
 <script>
 (async()=>{
   // Cache-bust the WASM file: HTML and WASM must come from the same build.

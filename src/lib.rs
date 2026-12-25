@@ -2,6 +2,7 @@ pub mod apu;
 pub mod bus;
 pub mod cart;
 pub mod state;
+pub mod widescreen;
 pub mod cpu;
 pub mod ppu;
 
@@ -166,4 +167,23 @@ pub extern "C" fn state_load() -> u8 {
         let d = (*std::ptr::addr_of!(SNAP)).clone();
         (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| g.load_state(&d) as u8)
     }
+}
+
+/// Широкий экран: пресет 0..3. Возвращает 0, если игра не поддерживается.
+#[no_mangle]
+pub extern "C" fn wide_set(preset: u8) -> u8 {
+    unsafe { (*std::ptr::addr_of_mut!(GB)).as_mut().map_or(0, |g| g.bus.wide_set(preset)) }
+}
+/// 1, если для запущенной игры доступен широкий экран.
+#[no_mangle]
+pub extern "C" fn wide_supported() -> u8 {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.wide.profile.is_some() as u8) }
+}
+#[no_mangle]
+pub extern "C" fn wide_width() -> usize { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(160, |g| g.bus.wide.size().0) } }
+#[no_mangle]
+pub extern "C" fn wide_height() -> usize { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(144, |g| g.bus.wide.size().1) } }
+#[no_mangle]
+pub extern "C" fn wide_ptr() -> *const u32 {
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.wide.buf.as_ptr()) }
 }

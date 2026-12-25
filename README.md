@@ -34,7 +34,7 @@ A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running d
 - Fast-forward (2×, 4×, or hold Space) and an optional FPS counter.
 - Interface in English and Russian (switch in the side menu).
 - Widescreen rendering support (e.g., for Pokémon Yellow).
->The widescreen display isn't quite fully functional yet.
+>The widescreen display may be unstable
 
 Not supported yet: Game Boy Color, Game Boy Advance, MBC2, accurate timing for tricky games.
 

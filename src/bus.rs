@@ -1,12 +1,16 @@
 //! Память, таймер, джойпад. Адреса ПЗУ и внешнего ОЗУ обслуживает картридж.
 use crate::apu::Apu;
 use crate::cart::Cart;
+use crate::widescreen::Wide;
 use crate::ppu::{Ppu, SHADES};
 
 pub struct Bus {
     pub(crate) mem: Box<[u8; 0x10000]>,
-    pub(crate) ppu: Ppu,
+    pub ppu: Ppu,
     pub cart: Cart,
+    pub wide: Wide,
+    pub bg_idx: Vec<u8>,
+    pub(crate) line_pal: Vec<[u8; 3]>, // палитры BGP, OBP0, OBP1 для каждой строки кадра
     pub(crate) apu: Apu,
     pub ie: u8,
     pub iflag: u8,
@@ -22,7 +26,7 @@ impl Bus {
     pub fn new(rom: &[u8]) -> Self {
         let mut mem = Box::new([0; 0x10000]);
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
-        Bus { mem, cart: Cart::new(rom), apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0 }
+        Bus { mem, cart: Cart::new(rom), wide: Wide::new(rom), bg_idx: vec![0; 160 * 144], line_pal: vec![[0xE4, 0xFF, 0xFF]; 144], apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0 }
     }
     pub fn clear_audio(&mut self) { self.apu.clear_samples() }
     pub fn set_buttons(&mut self, b: u8) {

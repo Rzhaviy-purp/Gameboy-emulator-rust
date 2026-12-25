@@ -23,7 +23,10 @@ impl Bus {
     pub(crate) fn ppu_dot(&mut self) {
         if self.mem[0xFF40] & 0x80 == 0 { return; }
         self.ppu.dot += 1;
-        if self.ppu.dot == 252 && self.ppu.ly < 144 { self.render_line(); }
+        if self.ppu.dot == 252 && self.ppu.ly < 144 {
+            self.render_line();
+            if self.ppu.ly == 143 && self.wide.preset != 0 { self.wide_compose(); }
+        }
         if self.ppu.dot == 456 {
             self.ppu.dot = 0;
             self.ppu.ly += 1;
@@ -64,6 +67,8 @@ impl Bus {
             }
         }
         if used_win { self.ppu.wly += 1; }
+        self.bg_idx[ly * 160..ly * 160 + 160].copy_from_slice(&bg);
+        self.line_pal[ly] = [bgp, m[0xFF48], m[0xFF49]];
         let mut out = [0u32; 160];
         for x in 0..160 { out[x] = SHADES[((bgp >> (bg[x] * 2)) & 3) as usize]; }
 

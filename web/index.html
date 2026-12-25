@@ -18,6 +18,10 @@ canvas{width:min(100%,480px);aspect-ratio:160/144;image-rendering:pixelated;back
 #panel.open{transform:none}
 #panel h2{font-size:15px;margin:18px 0 6px}
 #panel h2:first-of-type{margin-top:0}
+#widebox{display:none}
+#wideList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+#wideList button{background:#2b2b33;color:#ddd;border:0;border-radius:8px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}
+#wideList button.on{background:#4a6a8a}
 #statebox{display:none}
 #stateList{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .game button:disabled{opacity:.4;cursor:default}
@@ -64,6 +68,11 @@ b.on{background:#5a5a68}
     <div class="row"><button id="exp" class="btn" data-i18n="exp"></button><button id="imp" class="btn" data-i18n="imp"></button></div>
     <input type="file" id="impfile" accept=".sav" hidden>
   </div>
+  <div id="widebox">
+    <h2 data-i18n="wideTitle"></h2>
+    <p class="hint" data-i18n="wideHint"></p>
+    <div id="wideList"></div>
+  </div>
   <div id="statebox">
     <h2 data-i18n="stateTitle"></h2>
     <p class="hint" data-i18n="stateHint"></p>
@@ -96,6 +105,8 @@ b.on{background:#5a5a68}
   const {instance}=await WebAssembly.instantiate(await wasmResponse.arrayBuffer());
   const gb=instance.exports, ctx=lcd.getContext('2d');
   const audioAvailable=typeof gb.audio_len==='function' && typeof gb.audio_ptr==='function';
+  let widePreset=0, wideOk=false;
+  try{widePreset=Math.max(0,Math.min(3,+localStorage.getItem('wide')||0))}catch{}
   let gameId='', lastAuto=null, lastOldAt=0, firstSnap=true, snapAt=0, snapBusy=false;
   let speed=1, boost=false, showFps=false, prevSp=1, statT=0, statFrames=0, statMs=0;
   try{showFps=localStorage.getItem('fps')==='1'}catch{}
@@ -168,7 +179,7 @@ b.on{background:#5a5a68}
   const I={
     ru:{open:'Открой меню ☰ и выбери игру',libTitle:'Библиотека ромок',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
       add:'Добавить ромки',saveTitle:'Сохранение игры',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
-      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',stateTitle:'Состояния игры',stateHint:'Автоснимок делается каждые 30 секунд. Он помогает вернуться назад, если игра зависла или ты забыл сохраниться. Загрузка возвращает и сохранение игры.',slot_auto:'Авто',slot_old:'Старше (5+ мин)',slot_session:'Прошлый сеанс',slot_manual:'Моя ячейка',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Меню ☰ → «Состояния игры» вернёт его.`,speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
+      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',wideTitle:'Широкий экран',wideHint:'Больше карты вокруг обычной картинки. Только на карте: бои и меню остаются обычными. Сейчас доступно для Pokémon Yellow.',wide_0:'Обычный · 160×144',wide_1:'Чуть шире · 224×160',wide_2:'Широкий · 256×160 (16:10)',wide_3:'Почти 16:9 · 288×160',stateTitle:'Состояния игры',stateHint:'Автоснимок делается каждые 30 секунд. Он помогает вернуться назад, если игра зависла или ты забыл сохраниться. Загрузка возвращает и сохранение игры.',slot_auto:'Авто',slot_old:'Старше (5+ мин)',slot_session:'Прошлый сеанс',slot_manual:'Моя ячейка',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Меню ☰ → «Состояния игры» вернёт его.`,speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
       soundTitle:'Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
       soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
       saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
@@ -180,7 +191,7 @@ b.on{background:#5a5a68}
       errLoop:'Ошибка эмуляции: '},
     en:{open:'Open the ☰ menu and pick a game',libTitle:'ROM library',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
       add:'Add ROMs',saveTitle:'Game save',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
-      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',stateTitle:'Game states',stateHint:'An automatic snapshot is taken every 30 seconds. It lets you go back if the game freezes or you forgot to save. Loading also restores the game save.',slot_auto:'Auto',slot_old:'Older (5+ min)',slot_session:'Previous session',slot_manual:'My slot',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ☰ → “Game states” to restore it.`,speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
+      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',wideTitle:'Widescreen',wideHint:'Shows more of the map around the normal picture. Map view only: battles and menus stay normal. Currently available for Pokémon Yellow.',wide_0:'Standard · 160×144',wide_1:'A bit wider · 224×160',wide_2:'Wide · 256×160 (16:10)',wide_3:'Almost 16:9 · 288×160',stateTitle:'Game states',stateHint:'An automatic snapshot is taken every 30 seconds. It lets you go back if the game freezes or you forgot to save. Loading also restores the game save.',slot_auto:'Auto',slot_old:'Older (5+ min)',slot_session:'Previous session',slot_manual:'My slot',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ☰ → “Game states” to restore it.`,speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
       soundTitle:'Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
       soundHint:'If your browser does not play sound, press this button again.',
       saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
@@ -205,7 +216,7 @@ b.on{background:#5a5a68}
   }
   document.querySelectorAll('.lang').forEach(b=>b.onclick=()=>{
     lang=b.dataset.lang;try{localStorage.setItem('lang',lang)}catch{}
-    applyLang();renderLib();if(started)refreshStates();
+    applyLang();renderLib();if(started)refreshStates();if(started&&wideOk)applyWide();
   });
   applyLang();
   const curSpeed=()=>boost?4:speed;
@@ -298,7 +309,8 @@ b.on{background:#5a5a68}
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent=t('mbc');return}
-    gb.set_time(nowSec()); gb.start(); gb.set_buttons(btn); msg.removeAttribute('data-i18n'); msg.textContent='';
+    gb.set_time(nowSec()); gb.start(); gb.set_buttons(btn);
+    wideOk=!!gb.wide_supported(); widebox.style.display=wideOk?'block':'none'; applyWide(); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');
     gameId=data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;
     lastAuto=null; lastOldAt=Date.now(); firstSnap=true; snapAt=performance.now();
@@ -369,6 +381,22 @@ b.on{background:#5a5a68}
     renderLib();
   };
   renderLib();
+
+  // Широкий экран (для поддерживаемых игр)
+  function applyWide(){
+    const p=wideOk?widePreset:0;
+    gb.wide_set(p);
+    const W=p>0?gb.wide_width():160, H=p>0?gb.wide_height():144;
+    lcd.width=W; lcd.height=H;
+    lcd.style.aspectRatio=W+'/'+H;
+    lcd.style.width='min(100%,'+Math.round(480*W/160)+'px)';
+    wideList.replaceChildren(...[0,1,2,3].map(i=>{
+      const b=document.createElement('button');
+      b.textContent=t('wide_'+i); b.className=(i===widePreset?'on':'');
+      b.onclick=()=>{widePreset=i;try{localStorage.setItem('wide',i)}catch{}applyWide()};
+      return b;
+    }));
+  }
 
   // Состояния игры: снимок всего эмулятора. Автоматически каждые 30 с, плюс ячейки «Старше», «Прошлый сеанс» и ручная.
   const stateBytes=()=>{const n=gb.state_save();return n?new Uint8Array(gb.memory.buffer,gb.state_ptr(),n).slice():null};
@@ -451,11 +479,13 @@ b.on{background:#5a5a68}
         statT=now;statFrames=0;statMs=0;
       }
       if(saving){if(gb.take_dirty())dirtyAt=now; if(dirtyAt&&now-dirtyAt>1000)persist()}
-      const ptr=gb.fb_ptr();
-      if(!Number.isInteger(ptr) || ptr<0 || ptr+160*144*4>gb.memory.buffer.byteLength)
+      const wideOn=wideOk&&widePreset>0;
+      const W=wideOn?gb.wide_width():160, H=wideOn?gb.wide_height():144;
+      const ptr=wideOn?gb.wide_ptr():gb.fb_ptr();
+      if(!Number.isInteger(ptr) || ptr<=0 || ptr+W*H*4>gb.memory.buffer.byteLength)
         throw new Error('Invalid WASM video buffer');
-      const px=new Uint8ClampedArray(gb.memory.buffer,ptr,160*144*4);
-      ctx.putImageData(new ImageData(px,160,144),0,0);
+      const px=new Uint8ClampedArray(gb.memory.buffer,ptr,W*H*4);
+      ctx.putImageData(new ImageData(px,W,H),0,0);
       requestAnimationFrame(frame);
     }catch(e){
       started=false;

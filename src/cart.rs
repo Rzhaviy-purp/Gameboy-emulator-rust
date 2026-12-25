@@ -40,6 +40,9 @@ impl Cart {
         }
     }
 
+    /// Байт ПЗУ по номеру банка и адресу в окне 0x4000..0x7FFF (или 0x0000..0x3FFF).
+    pub fn rom_byte(&self, bank: usize, addr: u16) -> u8 { self.rom[(bank * 0x4000 + (addr as usize & 0x3FFF)) % self.rom.len()] }
+
     pub fn has_rtc(&self) -> bool { self.has_rtc }
 
     /// Первый запуск: часы начинают с нуля в момент `now`.

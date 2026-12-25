@@ -1,5 +1,4 @@
 # Game Boy emulator in Rust
-## [License](LICENSE)
 
 **English** | [Русский](README.ru.md)
 
@@ -89,4 +88,6 @@ Test ROMs are not stored in the repository:
 
 ## Acknowledgements
 
-Documentation: [Pan Docs](https://gbdev.io/pandocs). Test ROMs: Shay Green (Blargg), Matt Currie (dmg-acid2).
+Documentation: [Pan Docs](https://gbdev.io/pandocs). Test ROMs: [Shay Green (Blargg)](https://github.com/retrio/gb-test-roms), [Matt Currie (dmg-acid2)](https://github.com/mattcurrie/dmg-acid2).
+
+## [License](LICENSE)

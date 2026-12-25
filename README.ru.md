@@ -4,12 +4,13 @@
 
 [English](README.md) | **Русский**
 
-<div align="center">
+![Static Badge](https://img.shields.io/badge/Play_Online-GitHub_Pages-2ea44f?style=for-the-badge&logo=github&logoColor=white)
 
-[![Играть онлайн](https://shields.io)](https://github.io)
-[![Rust](https://shields.io)](https://rust-lang.org)
-[![WebAssembly](https://shields.io)](https://webassembly.org)
-[![Лицензия: MIT](https://shields.io)](LICENSE)
+<div align="center">
+  
+![Rust](https://img.shields.io/badge/Rust-%23000000.svg?e&logo=rust&logoColor=white)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?logo=webassembly&logoColor=fff)
+![MIT License](https://img.shields.io/badge/MIT%20License-FFFFFF)
 
 </div>
 

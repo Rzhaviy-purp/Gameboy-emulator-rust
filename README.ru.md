@@ -14,7 +14,7 @@
 
 </div>
 
-A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running directly in your browser on desktop and mobile.
+Эмулятор Game Boy (DMG) на Rust, собранный в WebAssembly и работающий прямо в браузере на компьютере и телефоне.
 
 </div>
 

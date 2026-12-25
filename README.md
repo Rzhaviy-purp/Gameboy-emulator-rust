@@ -1,4 +1,5 @@
 # Game Boy emulator in Rust
+## [License](LICENSE)
 
 **English** | [Русский](README.ru.md)
 

@@ -39,7 +39,8 @@ body {
 /* Корпус Game Boy */
 
 #device {
-  width: min(100%, 510px);
+  width: max-content;
+  max-width: 120%;
   padding: 25px 28px 30px;
   position: relative;
   border-radius: 28px 28px 58px 28px;
@@ -77,6 +78,9 @@ body {
 /* Рамка экрана */
 
 #screen-frame {
+  width: max-content;
+  max-width: 120%;
+  margin: 0 auto;
   padding: 23px 22px 25px;
   border-radius: 13px 13px 34px 13px;
   background: linear-gradient(145deg, #55515e, #292832 70%);
@@ -85,7 +89,7 @@ body {
     0 4px 9px #0006 inset,
     0 1px 2px #000;
 }
-
+  
 #screen-label {
   display: flex;
   justify-content: space-between;
@@ -103,24 +107,17 @@ body {
 }
 
 #lcd-wrap {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  min-height: 100px;
-  overflow: hidden;
-  border: 3px solid #17171b;
-  border-radius: 3px;
-  background: #0d100b;
-  box-shadow: 0 0 0 2px #77727f;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
 }
 
 canvas {
   display: block;
-  width: min(100%, 480px);
-  aspect-ratio: 160/144;
+  width: auto;
+  max-width: 100%;
+  height: auto;
   image-rendering: pixelated;
-  background: #e0f8d0;
 }
 
 /* Надпись под экраном */
@@ -980,7 +977,7 @@ b.on {
     const W=p>0?gb.wide_width():160, H=p>0?gb.wide_height():144;
     lcd.width=W; lcd.height=H;
     lcd.style.aspectRatio=W+'/'+H;
-    lcd.style.width='min(100%,'+Math.round(480*W/160)+'px)';
+    lcd.style.width=Math.round(480*W/160)+'px';
     wideList.replaceChildren(...[0,1,2,3].map(i=>{
       const b=document.createElement('button');
       b.textContent=t('wide_'+i); b.className=(i===widePreset?'on':'');

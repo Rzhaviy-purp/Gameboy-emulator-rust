@@ -6,61 +6,79 @@
 
 [![Play Online](https://img.shields.io/badge/Play_Online-GitHub_Pages-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://rzhaviy-purp.github.io/Gameboy-emulator-rust/)
 
-<div align="center">
-  
 ![Rust](https://img.shields.io/badge/Rust-%23000000.svg?e&logo=rust&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?logo=webassembly&logoColor=fff)
 ![MIT License](https://img.shields.io/badge/MIT%20License-FFFFFF)
 
-</div>
-
-A Game Boy (DMG) emulator written in Rust, compiled to WebAssembly and running directly in your browser on desktop and mobile.
+A Game Boy emulator written in Rust. It runs in the browser on desktop and phones, with no install and no app store.
 
 </div>
 
-> Early-stage project. It is tested with Blargg's CPU tests and dmg-acid2, but compatibility with real games has not been tested broadly.
+> **Early-stage project.** CPU and graphics are checked against community test ROMs, but compatibility with real games has been tested only on a handful of titles. Save often.
 
-## Features
+## Try it
 
-- Sharp SM83 CPU with interrupts and timer. Passes all 11 Blargg `cpu_instrs` tests and the combined ROM.
-- Graphics: background, window, sprites and palettes (renders `dmg-acid2` correctly).
-- Cartridges: ROM only, MBC1, MBC3 and MBC5.
-- Real-time clock for MBC3 cartridges (Pokémon Gold, Silver, Crystal). It keeps counting while the page is closed.
-- Battery saves, stored in the browser and exportable as standard `.sav` files (the clock is stored in the same format as in BGB and VBA-M).
-- Sound: a first version of the DMG audio unit (two square channels, wave and noise) through Web Audio. Expect imperfections.
-- Touch controls for phones and keyboard controls for desktop.
-- ROM library kept in the browser, so you do not have to pick the file again.
-- Save states: an automatic snapshot every 30 seconds plus an older one, a previous-session one and a manual slot, so you can roll back if a game freezes or you forgot to save.
-- Fast-forward (2×, 4×, or hold Space) and an optional FPS counter.
-- Interface in English and Russian (switch in the side menu).
-- Widescreen rendering support (e.g., for Pokémon Yellow).
+Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust/)** and press **▶ Play the demo** to start Tobu Tobu Girl (a free homebrew platformer). Or press **Add ROMs** and load your own `.gb` files. They stay in your browser.
+
+## Screenshots
+
+<p align="center">
+<a href='https://postimg.cc/94Ck5qQs' target='_blank'><img src='https://i.postimg.cc/94Ck5qQs/image.png' border='0' alt='Pokémon Yellow in widescreen, windowed'></a>
+<a href='https://postimg.cc/qhXyfzzJ' target='_blank'><img src='https://i.postimg.cc/qhXyfzzJ/image.png' border='0' alt='Start screen: demo and add-your-own-ROM buttons'></a>
+<a href='https://postimg.cc/DJF4cnBK' target='_blank'><img src='https://i.postimg.cc/DJF4cnBK/image.png' border='0' alt='Pokémon Yellow in widescreen, fullscreen'></a>
+<a href='https://postimg.cc/wyTTvvwq' target='_blank'><img src='https://i.postimg.cc/wyTTvvwq/image.png' border='0' alt='Super Mario Land (World) 1-2'></a>
+</p>
+<p align="center">
+<sub>1. Pokémon Yellow in widescreen, windowed</sub><br><sub>2. Start screen: demo and add-your-own-ROM buttons</sub><br><sub>3. Pokémon Yellow in widescreen, fullscreen</sub><br><sub>4. Super Mario Land (World) 1-2</sub>
+</p>
+
+## What it can do
+
+- **CPU and timing.** A Sharp SM83 core with interrupts, the timer, and the HALT bug. It passes all 11 Blargg `cpu_instrs` tests, the combined ROM, and the instruction and memory timing tests.
+- **Graphics.** Background, window, sprites, and palettes. `dmg-acid2` renders correctly.
+- **Cartridges.** ROM only, MBC1, MBC3, and MBC5. That covers most classic Game Boy titles, including the Pokémon games from Red to Crystal (with some caveats, see below).
+- **Real-time clock.** MBC3 games such as Pokémon Gold, Silver, and Crystal keep counting while the page is closed.
+- **Saves.** Battery saves are written automatically and can be downloaded as standard `.sav` files. The clock is stored in the same format as BGB and VBA-M.
+- **Save states.** An automatic snapshot every 30 seconds, plus an older one, one from the previous session, and a manual slot. Handy when a game freezes or you forgot to save.
+- **Sound.** A first version of the DMG audio unit: two square channels, wave, and noise, played through Web Audio. A volume slider sits below the controls.
+- **Widescreen for Pokémon Yellow.** Shows more of the map around the normal picture, with four presets up to 288×160 (almost 16:9). Battles and menus stay normal. This is experimental: see the warning below.
+- **Fast-forward.** 2×, 4×, or hold Space for a temporary 4× boost. An optional FPS counter shows how the emulator is doing.
+- **Library.** Your ROMs are kept in the browser, so you don't pick the file every time.
+- **Mobile.** Touch controls, landscape layout, and fullscreen. On iPhone, add the page to your home screen.
+- **Languages.** English and Russian, switchable in the settings.
+
 > Widescreen emulation (currently only supported in Pokémon Yellow) is an ⚠️ experimental feature ⚠️. Visual artifacts may occur during camera movement. Use at your own risk, and please, I genuinely urge you to save your game at least every 15 minutes.
 
-Not supported yet: Game Boy Color, Game Boy Advance, MBC2, accurate timing for tricky games.
+## Not yet
+
+Game Boy Color, Game Boy Advance, MBC2, widescreen for Red, Blue, and Gold/Silver/Crystal, and exact timing for the most demanding games. The plan is in the roadmap.
 
 ## How to use
 
-1. Open the page and the side menu (☰, or hover the left edge on desktop).
-2. Press **Add ROMs** and choose one or more `.gb` files. They are stored in your browser and listed in the library.
-3. Click a game in the list to start it.
+1. Open the page. Use the **⚙** button in the top left to open settings.
+2. Press **Add a game (.gb)** and choose one or more files. They are saved in your browser and appear in **My games**.
+3. Click a game to start it.
 
-Progress in games with a battery is saved automatically. Use **Download** and **Upload** in the menu to back up a save or move it to another device. Clearing the site data in your browser removes the library and the saves.
+Progress is saved automatically. To move a save to another device, open **Save and go back** → **Move your save to another device** and use **Download** and **Upload**. Clearing the site data in your browser also removes your library and saves, so download a backup first if a game matters to you.
 
 ### Controls
 
 | Game Boy | Keyboard | Touch |
 | --- | --- | --- |
-| D-pad | WASD or arrow keys | on-screen d-pad |
+| D-pad | WASD or arrow keys | on-screen D-pad |
 | A | E | A |
 | B | Q | B |
 | Select | Z | Select |
 | Start | X | Start |
+| Fast-forward (hold) | Space | — |
 
-Keys are matched by physical position, so they work with any keyboard layout.
+Keys follow their physical position, so they work with any keyboard layout.
 
 ## ROMs and privacy
 
-No games are included and none are downloaded. Use dumps of cartridges you own. Everything runs locally in your browser: ROMs, saves and settings are never uploaded anywhere.
+The project contains no commercial games and downloads none. Use dumps of cartridges you own. Everything runs locally in your browser: ROMs, saves, and settings are never uploaded anywhere.
+
+The only bundled game is Tobu Tobu Girl, a free homebrew title. Its credits are in [`CREDITS.txt`](CREDITS.txt).
 
 ## Build from source
 
@@ -73,7 +91,7 @@ cp target/wasm32-unknown-unknown/release/gameboy.wasm web/
 python3 -m http.server -d web 8000   # open http://localhost:8000
 ```
 
-Pushing to `main` builds and publishes the site with GitHub Actions (GitHub Pages, source set to GitHub Actions).
+Pushing to `main` builds and publishes the site through GitHub Actions (GitHub Pages with source set to GitHub Actions).
 
 ### Tests
 
@@ -81,12 +99,10 @@ Pushing to `main` builds and publishes the site with GitHub Actions (GitHub Page
 cargo test --release
 ```
 
-Includes automated tests in `tests/` (`blargg.rs`, `acid2.rs`, `widescreen.rs`, `state.rs`, `rtc.rs`).
+The test suite lives in `tests/`: Blargg, dmg-acid2, the clock, save states, and widescreen. Test ROMs are not stored in the repository:
 
-Test ROMs are not stored in the repository:
-
-- Put the ROMs from [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms) (`cpu_instrs`) into `roms/`. The test runs each of them and checks for "Passed".
-- Put [`dmg-acid2.gb`](https://github.com/mattcurrie/dmg-acid2) into `roms_visual/`. The test writes the final frame to `target/acid2.ppm` for visual comparison.
+- Put the ROMs from [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms) (`cpu_instrs`) into `roms/`. The tests run each one and look for "Passed".
+- Put [`dmg-acid2.gb`](https://github.com/mattcurrie/dmg-acid2) into `roms_visual/`. The test writes the final frame to `target/acid2.ppm` so you can compare it by eye.
 
 ## Project layout
 
@@ -96,16 +112,15 @@ Test ROMs are not stored in the repository:
 | `src/bus.rs` | memory map, timer, joypad |
 | `src/ppu.rs` | graphics |
 | `src/apu.rs` | sound |
-| `src/cart.rs` | cartridges and bank controllers |
-| `src/rtc.rs` | real-time clock (MBC3) |
+| `src/cart.rs` | cartridges, bank controllers, real-time clock |
 | `src/state.rs` | save states (serialization) |
 | `src/widescreen.rs` | widescreen rendering (Pokémon Yellow) |
 | `src/lib.rs` | functions exported to the browser |
 | `web/index.html` | the whole interface |
-| `tests/` | Blargg, dmg-acid2, and widescreen tests |
+| `tests/` | Blargg, dmg-acid2, clock, save state, and widescreen tests |
 
 ## Acknowledgements
 
-Documentation: [Pan Docs](https://gbdev.io/pandocs). Test ROMs: [Shay Green (Blargg)](https://github.com/retrio/gb-test-roms), [Matt Currie (dmg-acid2)](https://github.com/mattcurrie/dmg-acid2).
+Documentation: [Pan Docs](https://gbdev.io/pandocs). The Pokémon widescreen work relies on the community disassemblies from [pret](https://github.com/pret). Test ROMs: [Shay Green (Blargg)](https://github.com/retrio/gb-test-roms), [Matt Currie (dmg-acid2)](https://github.com/mattcurrie/dmg-acid2). Demo: Tobu Tobu Girl by [Tangram Games](https://github.com/SimonLarsen/tobutobugirl).
 
 ## [License](LICENSE)

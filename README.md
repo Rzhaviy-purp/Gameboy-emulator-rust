@@ -14,7 +14,7 @@ A Game Boy emulator written in Rust. It runs in the browser on desktop and phone
 
 </div>
 
-> **Early-stage project.** CPU and graphics are checked against community test ROMs, but compatibility with real games has been tested only on a handful of titles. Save often.
+> **Early-stage project.** CPU and graphics are checked against community test ROMs, but compatibility with real games has been tested only on a handful of titles. Save frequently.
 
 ## Try it
 

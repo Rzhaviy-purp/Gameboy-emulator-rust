@@ -14,7 +14,7 @@ A Game Boy emulator written in Rust. It runs in the browser on desktop and phone
 
 </div>
 
-> **Early-stage project.** CPU and graphics are checked against community test ROMs, but compatibility with real games has been tested only on a handful of titles. Save often.
+> **Early-stage project.** CPU and graphics are checked against community test ROMs, but compatibility with real games has been tested only on a handful of titles. Save frequently.
 
 ## Try it
 
@@ -74,14 +74,6 @@ Progress is saved automatically. To move a save to another device, open **Save a
 
 Keys follow their physical position, so they work with any keyboard layout.
 You can change keybinds in settings.
-
-## Screenshots
-<p align="center">
- <a href='https://postimg.cc/94Ck5qQs' target='_blank'><img src='https://i.postimg.cc/94Ck5qQs/image.png' border='0' alt='image'></a>
- <a href='https://postimg.cc/qhXyfzzJ' target='_blank'><img src='https://i.postimg.cc/qhXyfzzJ/image.png' border='0' alt='image'></a>
- <a href='https://postimg.cc/DJF4cnBK' target='_blank'><img src='https://i.postimg.cc/DJF4cnBK/image.png' border='0' alt='image'></a>
- <a href='https://postimg.cc/wyTTvvwq' target='_blank'><img src='https://i.postimg.cc/wyTTvvwq/image.png' border='0' alt='image'></a>
-</p>
 
 ## ROMs and privacy
 

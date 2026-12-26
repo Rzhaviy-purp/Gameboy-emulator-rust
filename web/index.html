@@ -47,9 +47,18 @@ b{display:flex;align-items:center;justify-content:center;background:#2b2b33;bord
 .ss b{padding:0 18px;min-height:40px;font-size:14px;border-radius:20px}
 b.on{background:#5a5a68}
 .hint{margin:0;font-size:13px;color:#888;text-align:center}
+#intro{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:420px}
+#intro button{border:0;border-radius:10px;padding:14px 22px;font:600 16px system-ui,sans-serif;background:#2b2b33;color:#eee;cursor:pointer}
+#intro #demo{background:#87364c}
+#intro p{width:100%;margin:0;text-align:center;font-size:12px;color:#888}
 </style>
 <canvas id="lcd" width="160" height="144"></canvas>
-<p id="msg" data-i18n="open"></p>
+<div id="intro">
+  <button id="demo" type="button" data-i18n="demo"></button>
+  <button id="own" type="button" data-i18n="own"></button>
+  <p data-i18n="credit"></p>
+</div>
+<p id="msg"></p>
 <button id="menu" aria-label="Menu">☰</button>
 <div id="edge"></div>
 <div id="shade"></div>
@@ -179,7 +188,7 @@ b.on{background:#5a5a68}
   const I={
     ru:{open:'Открой меню ☰ и выбери игру',libTitle:'Библиотека ромок',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
       add:'Добавить ромки',saveTitle:'Сохранение игры',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
-      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',wideTitle:'Широкий экран',wideHint:'Больше карты вокруг обычной картинки. Только на карте: бои и меню остаются обычными. Сейчас доступно для Pokémon Yellow.',wide_0:'Обычный · 160×144',wide_1:'Чуть шире · 224×160',wide_2:'Широкий · 256×160 (16:10)',wide_3:'Почти 16:9 · 288×160',stateTitle:'Состояния игры',stateHint:'Автоснимок делается каждые 30 секунд. Он помогает вернуться назад, если игра зависла или ты забыл сохраниться. Загрузка возвращает и сохранение игры.',slot_auto:'Авто',slot_old:'Старше (5+ мин)',slot_session:'Прошлый сеанс',slot_manual:'Моя ячейка',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Меню ☰ → «Состояния игры» вернёт его.`,speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
+      exp:'Скачать',imp:'Загрузить',keysTitle:'Клавиатура',keysNote:'WASD или стрелки, Q = B, E = A, Z = Select, X = Start, Пробел = ускорение',menu:'Меню',demo:'▶ Играть в демо',own:'Добавить свою ромку',credit:'Демо: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Не удалось загрузить демо',wideTitle:'Широкий экран',wideHint:'Больше карты вокруг обычной картинки. Только на карте: бои и меню остаются обычными. Сейчас доступно для Pokémon Yellow.',wide_0:'Обычный · 160×144',wide_1:'Чуть шире · 224×160',wide_2:'Широкий · 256×160 (16:10)',wide_3:'Почти 16:9 · 288×160',stateTitle:'Состояния игры',stateHint:'Автоснимок делается каждые 30 секунд. Он помогает вернуться назад, если игра зависла или ты забыл сохраниться. Загрузка возвращает и сохранение игры.',slot_auto:'Авто',slot_old:'Старше (5+ мин)',slot_session:'Прошлый сеанс',slot_manual:'Моя ячейка',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Меню ☰ → «Состояния игры» вернёт его.`,speedTitle:'Скорость и FPS',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
       soundTitle:'Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
       soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
       saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
@@ -191,7 +200,7 @@ b.on{background:#5a5a68}
       errLoop:'Ошибка эмуляции: '},
     en:{open:'Open the ☰ menu and pick a game',libTitle:'ROM library',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
       add:'Add ROMs',saveTitle:'Game save',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
-      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',wideTitle:'Widescreen',wideHint:'Shows more of the map around the normal picture. Map view only: battles and menus stay normal. Currently available for Pokémon Yellow.',wide_0:'Standard · 160×144',wide_1:'A bit wider · 224×160',wide_2:'Wide · 256×160 (16:10)',wide_3:'Almost 16:9 · 288×160',stateTitle:'Game states',stateHint:'An automatic snapshot is taken every 30 seconds. It lets you go back if the game freezes or you forgot to save. Loading also restores the game save.',slot_auto:'Auto',slot_old:'Older (5+ min)',slot_session:'Previous session',slot_manual:'My slot',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ☰ → “Game states” to restore it.`,speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
+      exp:'Download',imp:'Upload',keysTitle:'Keyboard',keysNote:'WASD or arrow keys, Q = B, E = A, Z = Select, X = Start, Space = fast-forward',menu:'Menu',demo:'▶ Play the demo',own:'Add your own ROM',credit:'Demo: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Could not load the demo',wideTitle:'Widescreen',wideHint:'Shows more of the map around the normal picture. Map view only: battles and menus stay normal. Currently available for Pokémon Yellow.',wide_0:'Standard · 160×144',wide_1:'A bit wider · 224×160',wide_2:'Wide · 256×160 (16:10)',wide_3:'Almost 16:9 · 288×160',stateTitle:'Game states',stateHint:'An automatic snapshot is taken every 30 seconds. It lets you go back if the game freezes or you forgot to save. Loading also restores the game save.',slot_auto:'Auto',slot_old:'Older (5+ min)',slot_session:'Previous session',slot_manual:'My slot',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ☰ → “Game states” to restore it.`,speedTitle:'Speed and FPS',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
       soundTitle:'Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
       soundHint:'If your browser does not play sound, press this button again.',
       saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
@@ -245,7 +254,13 @@ b.on{background:#5a5a68}
     el.onpointerleave=maybeClose;
   }
   panel.onpointerleave=maybeClose;
-  setPanel(true,true);
+  own.onclick=()=>file.click();
+  demo.onclick=async()=>{
+    try{
+      const r=await fetch('demo/tobu.gb');if(!r.ok)throw 0;
+      start('Tobu Tobu Girl.gb',new Uint8Array(await r.arrayBuffer()));
+    }catch{msg.textContent=t('demoFail')}
+  };
 
   // Кнопки: бит 0 вправо, 1 влево, 2 вверх, 3 вниз, 4 A, 5 B, 6 Select, 7 Start
   const press=(k,on)=>{
@@ -309,6 +324,7 @@ b.on{background:#5a5a68}
     const ptr=gb.rom_buffer(data.length);
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent=t('mbc');return}
+    intro.style.display='none';
     gb.set_time(nowSec()); gb.start(); gb.set_buttons(btn);
     wideOk=!!gb.wide_supported(); widebox.style.display=wideOk?'block':'none'; applyWide(); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');

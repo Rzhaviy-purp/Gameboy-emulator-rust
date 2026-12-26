@@ -2,3 +2,4 @@ target/
 roms/
 roms_visual/
 *.gb
+!web/demo/*.gb

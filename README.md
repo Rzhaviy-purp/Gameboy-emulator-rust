@@ -74,6 +74,14 @@ Progress is saved automatically. To move a save to another device, open **Save a
 
 Keys follow their physical position, so they work with any keyboard layout.
 
+## Screenshots
+<p align="center">
+ <a href='https://postimg.cc/94Ck5qQs' target='_blank'><img src='https://i.postimg.cc/94Ck5qQs/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/qhXyfzzJ' target='_blank'><img src='https://i.postimg.cc/qhXyfzzJ/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/DJF4cnBK' target='_blank'><img src='https://i.postimg.cc/DJF4cnBK/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/wyTTvvwq' target='_blank'><img src='https://i.postimg.cc/wyTTvvwq/image.png' border='0' alt='image'></a>
+</p>
+
 ## ROMs and privacy
 
 The project contains no commercial games and downloads none. Use dumps of cartridges you own. Everything runs locally in your browser: ROMs, saves, and settings are never uploaded anywhere.

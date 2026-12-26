@@ -74,6 +74,14 @@ Game Boy Color, Game Boy Advance, MBC2, широкий экран для Red, Bl
 
 Клавиши определяются по физическому положению, поэтому работают в любой раскладке.
 
+## Скриншоты
+<p align="center">
+ <a href='https://postimg.cc/94Ck5qQs' target='_blank'><img src='https://i.postimg.cc/94Ck5qQs/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/qhXyfzzJ' target='_blank'><img src='https://i.postimg.cc/qhXyfzzJ/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/DJF4cnBK' target='_blank'><img src='https://i.postimg.cc/DJF4cnBK/image.png' border='0' alt='image'></a>
+ <a href='https://postimg.cc/wyTTvvwq' target='_blank'><img src='https://i.postimg.cc/wyTTvvwq/image.png' border='0' alt='image'></a>
+</p>
+
 ## Ромки и приватность
 
 В проекте нет коммерческих игр, и ничего не скачивается автоматически. Используйте дампы картриджей, которые вам принадлежат. Всё работает локально в браузере: ромки, сохранения и настройки никуда не отправляются.

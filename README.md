@@ -73,6 +73,7 @@ Progress is saved automatically. To move a save to another device, open **Save a
 | Fast-forward (hold) | Space | — |
 
 Keys follow their physical position, so they work with any keyboard layout.
+You can change keybinds in settings.
 
 ## Screenshots
 <p align="center">

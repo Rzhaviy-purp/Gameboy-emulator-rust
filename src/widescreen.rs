@@ -8,6 +8,9 @@ use crate::bus::Bus;
 use crate::ppu::SHADES;
 
 /// Размеры кадра по пресетам: 0 обычный, 1 «чуть шире», 2 «широкий» (16:10), 3 «почти 16:9».
+/// Сколько кадров подряд можно не подтверждать вид карты, прежде чем рамка станет чёрной.
+pub const WIDE_HOLD_FRAMES: u8 = 4;
+
 pub const PRESETS: [(usize, usize); 4] = [(160, 144), (224, 160), (256, 160), (288, 160)];
 
 /// Адреса в памяти конкретной игры (из открытого разбора pret/pokeyellow).
@@ -45,6 +48,7 @@ pub struct Wide {
     pub profile: Option<&'static Profile>,
     pub buf: Vec<u32>,
     pub active: bool,       // последний кадр был видом карты
+    hold: u8,               // сколько кадров подряд проверка вида карты не проходит
     /// Только для проверки: рисовать своей отрисовкой и центр (включая игрока), чтобы сверить с кадром игры.
     pub debug_full: bool,
     /// Только для проверки: записи спрайтов, которые мы нарисовали (Y, X, номер тайла, атрибуты в формате OAM).
@@ -53,7 +57,7 @@ pub struct Wide {
 }
 
 impl Wide {
-    pub fn new(rom: &[u8]) -> Self { Wide { preset: 0, profile: detect(rom), buf: Vec::new(), active: false, debug_full: false, debug_list: Vec::new(), ext_idx: Vec::new() } }
+    pub fn new(rom: &[u8]) -> Self { Wide { preset: 0, profile: detect(rom), buf: Vec::new(), active: false, hold: 0, debug_full: false, debug_list: Vec::new(), ext_idx: Vec::new() } }
     pub fn size(&self) -> (usize, usize) { PRESETS[self.preset as usize] }
 }
 
@@ -212,19 +216,26 @@ impl Bus {
         if self.wide.buf.len() != w * h { self.wide.buf.resize(w * h, SHADES[3]); self.wide.ext_idx.resize(w * h, 0); }
         let (ox, oy) = (((w - 160) / 2) as i32, ((h - 144) / 2) as i32);
         let cam = self.wide_camera(p);
-        let overworld = self.wide_is_overworld(p, cam);
+        // Проверка может на один кадр не пройти, пока подгружаются тайлы. Тогда внешняя рамка
+        // не заливается чёрным, а остаётся от предыдущего кадра, пока проверка не восстановится.
+        let raw = self.wide_is_overworld(p, cam);
+        if raw { self.wide.hold = 0 } else { self.wide.hold = self.wide.hold.saturating_add(1) }
+        let held = !raw && self.wide.active && self.wide.hold <= WIDE_HOLD_FRAMES;
+        let overworld = raw || held;
         self.wide.active = overworld;
         for y in 0..h as i32 { for x in 0..w as i32 {
             let (cx, cy) = (x - ox, y - oy);
             let bgp = self.line_pal[cy.clamp(0, 143) as usize][0];
             let i = y as usize * w + x as usize;
             if !self.wide.debug_full && cx >= 0 && cx < 160 && cy >= 0 && cy < 144 { self.wide.buf[i] = self.fb[cy as usize * 160 + cx as usize]; }
-            else if overworld || (self.wide.debug_full && cx >= 0 && cx < 160) {
+            else if raw || (self.wide.debug_full && cx >= 0 && cx < 160) {
                 let idx = self.world_px(p, cam.0 + cx, cam.1 + cy);
                 self.wide.ext_idx[i] = idx;
                 self.wide.buf[i] = SHADES[((bgp >> (idx * 2)) & 3) as usize];
+            } else if held {
+                // оставляем пиксель предыдущего кадра
             } else { self.wide.buf[i] = SHADES[3]; }
         } }
-        if overworld { self.wide_sprites(p, w, h, ox, oy, cam); }
+        if raw { self.wide_sprites(p, w, h, ox, oy, cam); }
     }
 }

@@ -4,6 +4,10 @@ use crate::bus::Bus;
 #[derive(Default)]
 pub struct Ppu { pub dot: u16, pub ly: u8, pub wly: u8, line: bool }
 
+/// Сколько спрайтов рисуем на одной строке. На железе лимит 10, и лишние пропадают (мерцание NPC).
+/// Здесь лимит снят, чтобы NPC не мигали. Отклонение от железа сознательное.
+pub const SPRITES_PER_LINE: usize = 40;
+
 const fn rgb(r: u32, g: u32, b: u32) -> u32 { r | g << 8 | b << 16 | 0xFF00_0000 }
 pub const SHADES: [u32; 4] = [rgb(224, 248, 208), rgb(136, 192, 112), rgb(52, 104, 86), rgb(8, 24, 32)];
 
@@ -77,7 +81,9 @@ impl Bus {
             let mut list: Vec<usize> = Vec::new();
             for i in 0..40 {
                 let y = m[0xFE00 + i * 4] as i32 - 16;
-                if (ly as i32) >= y && (ly as i32) < y + h { list.push(i); if list.len() == 10 { break; } }
+                let x = m[0xFE00 + i * 4 + 1];
+                let on_screen_x = x > 0 && x < 168;
+                if (ly as i32) >= y && (ly as i32) < y + h && on_screen_x { list.push(i); if list.len() == SPRITES_PER_LINE { break; } }
             }
             // Рисуем от наименее приоритетного: больший X, затем больший номер.
             list.sort_by_key(|&i| std::cmp::Reverse((m[0xFE00 + i * 4 + 1], i)));

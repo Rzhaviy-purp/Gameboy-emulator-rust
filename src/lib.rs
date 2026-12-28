@@ -187,3 +187,5 @@ pub extern "C" fn wide_height() -> usize { unsafe { (*std::ptr::addr_of!(GB)).as
 pub extern "C" fn wide_ptr() -> *const u32 {
     unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.wide.buf.as_ptr()) }
 }
+#[no_mangle]
+pub extern "C" fn mem_ptr() -> *const u8 { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.mem.as_ptr()) } }

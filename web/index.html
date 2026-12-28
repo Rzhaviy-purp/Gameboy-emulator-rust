@@ -565,6 +565,23 @@ body.side .vol{display:none}
     refreshStates();
   }
 
+  // Отладка: последние 120 кадров OAM и регистров, F9 сохраняет их в файл
+  const dbg=[];const DBG_N=120;
+  function dbgPush(){
+    try{
+      const m=new Uint8Array(gb.memory.buffer,gb.mem_ptr(),0x10000);
+      dbg.push({t:Math.round(performance.now()),ly:m[0xFF44],lcdc:m[0xFF40],scx:m[0xFF43],scy:m[0xFF42],wx:m[0xFF4B],wy:m[0xFF4A],oam:Array.from(m.subarray(0xFE00,0xFEA0))});
+      if(dbg.length>DBG_N)dbg.shift();
+    }catch{}
+  }
+  function dbgSave(){
+    if(!dbg.length)return;
+    const blob=new Blob([JSON.stringify({saved:new Date().toISOString(),frames:dbg})],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`oam_${Date.now()}.json`;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();if(!e.repeat)dbgSave()}});
+
   function frame(now){
     try{
       gb.set_time(nowSec());
@@ -572,7 +589,7 @@ body.side .vol{display:none}
       if(sp!==prevSp){if(sp===1)audioRead=audioWrite=0;prevSp=sp}
       acc+=Math.min(now-last,100)*sp; last=now;
       let n=0; const t0=performance.now();
-      while(acc>=16.74&&n<8){gb.run_frame();if(sp===1)queueAudio();acc-=16.74;n++}
+      while(acc>=16.74&&n<8){gb.run_frame();dbgPush();if(sp===1)queueAudio();acc-=16.74;n++}
       if(acc>=16.74)acc=0; // отставание не копим
       statFrames+=n; statMs+=performance.now()-t0;
       if(now-snapAt>=30000){snapAt=now;autoSnap()}

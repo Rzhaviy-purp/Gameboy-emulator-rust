@@ -169,12 +169,32 @@ impl Bus {
         } }
     }
 
+    /// Тайл 8×8 внутри обычного экрана. Пиксель рисуется только там, где фон игры совпадает с картой,
+    /// чтобы не залезать поверх окон с текстом и меню.
+    fn wide_fill_center(&mut self, p: &Profile, w: usize, ox: i32, oy: i32, cam: (i32, i32), x: i32, y: i32, tile: u8, attr: u8) {
+        for py in 0..8i32 { for px in 0..8i32 {
+            let (sx, sy) = (x + px, y + py);
+            if sx < 0 || sx >= 160 || sy < 0 || sy >= 144 { continue; }
+            let cx = if attr & 0x20 != 0 { 7 - px } else { px } as usize;
+            let cy = if attr & 0x40 != 0 { 7 - py } else { py } as usize;
+            let c = self.tile_px_at_obj(tile, cx, cy);
+            if c == 0 { continue; }
+            let bg = self.bg_idx[sy as usize * 160 + sx as usize];
+            if bg != self.world_px(p, cam.0 + sx, cam.1 + sy) { continue; }
+            if attr & 0x80 != 0 && bg != 0 { continue; }
+            let lp = self.line_pal[sy as usize];
+            let pal = if attr & 0x10 != 0 { lp[2] } else { lp[1] };
+            self.wide.buf[(oy + sy) as usize * w + (ox + sx) as usize] = SHADES[((pal >> (c * 2)) & 3) as usize];
+        } }
+    }
+
     /// Спрайты в расширенной части: сначала NPC и предметы, которые игра скрыла как далёкие (рисуем сами по их координатам
     /// на карте), затем всё, что игра вывела в OAM (так достраиваются спрайты, пересекающие границу обычного экрана).
     fn wide_sprites(&mut self, p: &Profile, w: usize, h: usize, ox: i32, oy: i32, cam: (i32, i32)) {
         self.wide.debug_list.clear();
         let m: Vec<u8> = self.mem[0xC000..].to_vec();
         let mut entries: Vec<[i32; 4]> = Vec::new();
+        let mut at_edge: Vec<[i32; 4]> = Vec::new(); // части спрайтов у края обычного экрана
         for slot in (1..16usize).rev() {
             let (d1, d2) = (p.sprites1 + slot * 16 - 0xC000, p.sprites2 + slot * 16 - 0xC000);
             if m[d1] == 0 || self.object_hidden(p, slot) { continue; }
@@ -185,7 +205,7 @@ impl Bus {
             if self.wide.debug_full && slot == 15 { continue; } // питомец идёт с поправкой на шаг, в проверке не участвует
             // У края обычного экрана игра может на пару кадров не вывести спрайт в OAM,
             // поэтому там дорисовываем его по памяти игры, даже если он не отмечен спрятанным.
-            let edge = sx < 0 || sx > 144 || sy < 0 || sy > 128;
+            let edge = sx < 16 || sx > 128 || sy < 16 || sy > 112; // край и один шаг (16 px) внутрь
             if !culled && !edge && !self.wide.debug_full { continue; } // остальные видимые берём из OAM
             if sx < -ox - 16 || sx > 160 + ox || sy < -oy - 16 || sy > 144 + oy { continue; }
             let ii = if culled { (m[d2 + 14].wrapping_sub(1) << 4) | m[d1 + 9] } else { m[d1 + 2] };
@@ -195,8 +215,16 @@ impl Bus {
                 for e in &entries[n0..] { self.wide.debug_list.push([(e[1] + 16) as u8, (e[0] + 8) as u8, e[2] as u8, e[3] as u8]); }
                 entries.truncate(n0);
             }
+            if edge && !self.wide.debug_full { at_edge.extend_from_slice(&entries[n0..]); }
         }
         for e in &entries { self.wide_draw_tile(w, h, ox, oy, e[0], e[1], e[2] as u8, e[3] as u8); }
+        // Внутри обычного экрана дорисовываем только то, чего сейчас нет в OAM (иначе игра уже нарисовала это сама).
+        for e in &at_edge {
+            // тот же тайл (кадры ходьбы отличаются на 0x80) не дальше шага от расчётного места
+            let in_oam = self.ppu.eff.iter().any(|o| o[0] > 0 && o[0] < 160 && (o[2] & 0x7F) == (e[2] as u8 & 0x7F)
+                && (o[1] as i32 - 8 - e[0]).abs() <= 16 && (o[0] as i32 - 16 - e[1]).abs() <= 16);
+            if !in_oam { self.wide_fill_center(p, w, ox, oy, cam, e[0], e[1], e[2] as u8, e[3] as u8); }
+        }
         // спрайты из OAM игры: рисуем с последнего, чтобы верхние записи перекрывали нижние
         for i in (0..40usize).rev() {
             let e = self.ppu.eff[i];

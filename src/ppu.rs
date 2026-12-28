@@ -39,7 +39,8 @@ impl Bus {
         0x80 | (self.mem[0xFF41] & 0x78) | ((self.ppu.ly == self.mem[0xFF45]) as u8) << 2 | self.mode()
     }
 
-    /// Раз в кадр (начало VBlank): что рисовать из OAM, с учётом удержания спрятанных спрайтов.
+    /// Что рисовать из OAM. Без сглаживания вызывается перед каждой строкой (копия OAM, поведение как раньше),
+    /// со сглаживанием один раз в начале кадра, уже после того как игра обновила OAM в VBlank.
     pub(crate) fn oam_update(&mut self) {
         for i in 0..40 {
             let o = 0xFE00 + i * 4;
@@ -69,7 +70,7 @@ impl Bus {
         if self.ppu.dot == 456 {
             self.ppu.dot = 0;
             self.ppu.ly += 1;
-            if self.ppu.ly == 144 { self.iflag |= 1; self.oam_update(); }
+            if self.ppu.ly == 144 { self.iflag |= 1; }
             if self.ppu.ly == 154 { self.ppu.ly = 0; self.ppu.wly = 0; }
         }
         let (s, m) = (self.mem[0xFF41], self.mode());
@@ -87,6 +88,7 @@ impl Bus {
     }
 
     fn render_line(&mut self) {
+        if !self.ppu.hold_on || self.ppu.ly == 0 { self.oam_update(); }
         let ly = self.ppu.ly as usize;
         let m = &self.mem;
         let (lcdc, scy, scx, wy, wx, bgp) = (m[0xFF40], m[0xFF42] as usize, m[0xFF43] as usize, m[0xFF4A] as usize, m[0xFF4B] as usize, m[0xFF47]);

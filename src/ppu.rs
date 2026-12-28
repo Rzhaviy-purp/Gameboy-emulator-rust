@@ -1,8 +1,24 @@
 //! Графика: построчный рендер фона, окна и спрайтов (DMG).
 use crate::bus::Bus;
 
-#[derive(Default)]
-pub struct Ppu { pub dot: u16, pub ly: u8, pub wly: u8, line: bool }
+pub struct Ppu {
+    pub dot: u16, pub ly: u8, pub wly: u8, line: bool,
+    /// Сглаживание спрайтов: если игра на несколько кадров уводит спрайт за экран, держим его прежнее место.
+    pub hold_on: bool,
+    /// OAM, который реально рисуется в кадре (с учётом удержания).
+    pub eff: [[u8; 4]; 40],
+    saved: [[u8; 4]; 40],
+    hold: [u8; 40],
+}
+
+/// Сколько кадров держать спрайт, которого игра спрятала (только если hold_on).
+const HOLD_FRAMES: u8 = 3;
+
+impl Default for Ppu {
+    fn default() -> Self {
+        Ppu { dot: 0, ly: 0, wly: 0, line: false, hold_on: false, eff: [[0; 4]; 40], saved: [[0; 4]; 40], hold: [0; 40] }
+    }
+}
 
 /// Сколько спрайтов рисуем на одной строке. На железе лимит 10, и лишние пропадают (мерцание NPC).
 /// Здесь лимит снят, чтобы NPC не мигали. Отклонение от железа сознательное.
@@ -23,6 +39,25 @@ impl Bus {
         0x80 | (self.mem[0xFF41] & 0x78) | ((self.ppu.ly == self.mem[0xFF45]) as u8) << 2 | self.mode()
     }
 
+    /// Раз в кадр (начало VBlank): что рисовать из OAM, с учётом удержания спрятанных спрайтов.
+    pub(crate) fn oam_update(&mut self) {
+        for i in 0..40 {
+            let o = 0xFE00 + i * 4;
+            let e = [self.mem[o], self.mem[o + 1], self.mem[o + 2], self.mem[o + 3]];
+            let visible = e[0] > 0 && e[0] < 160 && e[1] > 0 && e[1] < 168;
+            let p = &mut self.ppu;
+            if !p.hold_on || visible {
+                p.eff[i] = e;
+                if visible { p.saved[i] = e; p.hold[i] = HOLD_FRAMES; } else { p.hold[i] = 0; }
+            } else if p.hold[i] > 0 {
+                p.eff[i] = p.saved[i];
+                p.hold[i] -= 1;
+            } else {
+                p.eff[i] = e;
+            }
+        }
+    }
+
     /// Один такт PPU (точка).
     pub(crate) fn ppu_dot(&mut self) {
         if self.mem[0xFF40] & 0x80 == 0 { return; }
@@ -34,7 +69,7 @@ impl Bus {
         if self.ppu.dot == 456 {
             self.ppu.dot = 0;
             self.ppu.ly += 1;
-            if self.ppu.ly == 144 { self.iflag |= 1; }
+            if self.ppu.ly == 144 { self.iflag |= 1; self.oam_update(); }
             if self.ppu.ly == 154 { self.ppu.ly = 0; self.ppu.wly = 0; }
         }
         let (s, m) = (self.mem[0xFF41], self.mode());
@@ -80,19 +115,19 @@ impl Bus {
             let h: i32 = if lcdc & 4 != 0 { 16 } else { 8 };
             let mut list: Vec<usize> = Vec::new();
             for i in 0..40 {
-                let y = m[0xFE00 + i * 4] as i32 - 16;
-                let x = m[0xFE00 + i * 4 + 1];
+                let y = self.ppu.eff[i][0] as i32 - 16;
+                let x = self.ppu.eff[i][1];
                 let on_screen_x = x > 0 && x < 168;
                 if (ly as i32) >= y && (ly as i32) < y + h && on_screen_x { list.push(i); if list.len() == SPRITES_PER_LINE { break; } }
             }
             // Рисуем от наименее приоритетного: больший X, затем больший номер.
-            list.sort_by_key(|&i| std::cmp::Reverse((m[0xFE00 + i * 4 + 1], i)));
+            list.sort_by_key(|&i| std::cmp::Reverse((self.ppu.eff[i][1], i)));
             for &i in &list {
-                let o = 0xFE00 + i * 4;
-                let (sx, fl) = (m[o + 1] as i32 - 8, m[o + 3]);
-                let mut row = (ly as i32 - (m[o] as i32 - 16)) as usize;
+                let e = self.ppu.eff[i];
+                let (sx, fl) = (e[1] as i32 - 8, e[3]);
+                let mut row = (ly as i32 - (e[0] as i32 - 16)) as usize;
                 if fl & 0x40 != 0 { row = h as usize - 1 - row; }
-                let t = if h == 16 { m[o + 2] & 0xFE } else { m[o + 2] };
+                let t = if h == 16 { e[2] & 0xFE } else { e[2] };
                 let addr = 0x8000 + t as usize * 16 + row * 2;
                 let (lo, hi) = (m[addr], m[addr + 1]);
                 let pal = m[if fl & 0x10 != 0 { 0xFF49 } else { 0xFF48 }];

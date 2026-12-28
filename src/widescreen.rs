@@ -196,7 +196,8 @@ impl Bus {
         for e in &entries { self.wide_draw_tile(w, h, ox, oy, e[0], e[1], e[2] as u8, e[3] as u8); }
         // спрайты из OAM игры: рисуем с последнего, чтобы верхние записи перекрывали нижние
         for i in (0..40usize).rev() {
-            let (y, x, tile, attr) = (self.mem[0xFE00 + i * 4], self.mem[0xFE00 + i * 4 + 1], self.mem[0xFE00 + i * 4 + 2], self.mem[0xFE00 + i * 4 + 3]);
+            let e = self.ppu.eff[i];
+            let (y, x, tile, attr) = (e[0], e[1], e[2], e[3]);
             if y == 0 || y >= 160 || x == 0 || x >= 168 { continue; }
             self.wide_draw_tile(w, h, ox, oy, x as i32 - 8, y as i32 - 16, tile, attr & 0xF0);
         }

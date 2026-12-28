@@ -189,3 +189,5 @@ pub extern "C" fn wide_ptr() -> *const u32 {
 }
 #[no_mangle]
 pub extern "C" fn mem_ptr() -> *const u8 { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.mem.as_ptr()) } }
+#[no_mangle]
+pub extern "C" fn sprite_hold_set(on: u8) { unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.ppu.hold_on = on != 0; } } }

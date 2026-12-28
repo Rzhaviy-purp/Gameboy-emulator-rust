@@ -596,6 +596,9 @@ body.side .vol{display:none}
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
   addEventListener('keydown',e=>{if(e.code==='F9'){e.preventDefault();if(!e.repeat)dbgSave()}});
+  // F8: сглаживание мерцания спрайтов (держит спрайт на месте до 3 кадров, пока игра его прячет). По умолчанию выкл.
+  let spriteHold=false;
+  addEventListener('keydown',e=>{if(e.code==='F8'&&!e.repeat){e.preventDefault();spriteHold=!spriteHold;msg.textContent=(navigator.language.startsWith('ru')?'Сглаживание спрайтов: ':'Sprite smoothing: ')+(spriteHold?(navigator.language.startsWith('ru')?'вкл':'on'):(navigator.language.startsWith('ru')?'выкл':'off'))}});
 
   function frame(now){
     try{
@@ -604,6 +607,7 @@ body.side .vol{display:none}
       if(sp!==prevSp){if(sp===1)audioRead=audioWrite=0;prevSp=sp}
       acc+=Math.min(now-last,100)*sp; last=now;
       let n=0; const t0=performance.now();
+      gb.sprite_hold_set(spriteHold?1:0);
       while(acc>=16.74&&n<8){gb.run_frame();dbgPush();if(sp===1)queueAudio();acc-=16.74;n++}
       if(acc>=16.74)acc=0; // отставание не копим
       statFrames+=n; statMs+=performance.now()-t0;

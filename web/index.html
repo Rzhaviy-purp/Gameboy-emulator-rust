@@ -574,9 +574,24 @@ body.side .vol{display:none}
       if(dbg.length>DBG_N)dbg.shift();
     }catch{}
   }
+  // Какие спрайты выбрала логика PPU для каждой строки последнего кадра (та же логика, что в ppu.rs, но без лимита 40->10)
+  function dbgLines(r){
+    const h=(r.lcdc&4)?16:8, out=[];
+    for(let ly=0;ly<144;ly++){
+      const sel=[];
+      for(let i=0;i<40;i++){
+        const y=r.oam[i*4]-16, x=r.oam[i*4+1];
+        if(ly>=y&&ly<y+h&&x>0&&x<168)sel.push(i);
+      }
+      out.push(sel);
+    }
+    return out;
+  }
   function dbgSave(){
     if(!dbg.length)return;
-    const blob=new Blob([JSON.stringify({saved:new Date().toISOString(),frames:dbg})],{type:'application/json'});
+    const last=dbg[dbg.length-1];
+    const data={saved:new Date().toISOString(),frames:dbg,lastLines:dbgLines(last),screen:lcd.toDataURL('image/png')};
+    const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`oam_${Date.now()}.json`;a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }

@@ -183,12 +183,15 @@ impl Bus {
             let sy = (m[d2 + 4] as i32 - 4) * 16 + 92 - cam.1;
             let culled = m[d1 + 2] == 0xFF;
             if self.wide.debug_full && slot == 15 { continue; } // питомец идёт с поправкой на шаг, в проверке не участвует
-            if !culled && !self.wide.debug_full { continue; } // видимые игрой спрайты берём из OAM
+            // У края обычного экрана игра может на пару кадров не вывести спрайт в OAM,
+            // поэтому там дорисовываем его по памяти игры, даже если он не отмечен спрятанным.
+            let edge = sx < 0 || sx > 144 || sy < 0 || sy > 128;
+            if !culled && !edge && !self.wide.debug_full { continue; } // остальные видимые берём из OAM
             if sx < -ox - 16 || sx > 160 + ox || sy < -oy - 16 || sy > 144 + oy { continue; }
             let ii = if culled { (m[d2 + 14].wrapping_sub(1) << 4) | m[d1 + 9] } else { m[d1 + 2] };
             let n0 = entries.len();
             self.sprite_entries(p, &m, slot, ii, sx, sy, &mut entries);
-            if !culled { // режим проверки: запоминаем, что получилось бы для видимого спрайта
+            if !culled && self.wide.debug_full { // режим проверки: запоминаем, что получилось бы для видимого спрайта
                 for e in &entries[n0..] { self.wide.debug_list.push([(e[1] + 16) as u8, (e[0] + 8) as u8, e[2] as u8, e[3] as u8]); }
                 entries.truncate(n0);
             }

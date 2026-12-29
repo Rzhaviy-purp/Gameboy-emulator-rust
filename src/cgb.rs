@@ -3,6 +3,7 @@
 //! Пока нет двойной скорости процессора, а HDMA копирует всё сразу.
 use crate::bus::Bus;
 use crate::ppu::SPRITES_PER_LINE;
+use std::sync::OnceLock;
 
 pub struct Cgb {
     vbk: u8, vram: [u8; 0x2000],
@@ -19,11 +20,23 @@ impl Default for Cgb {
     }
 }
 
+/// Коррекция под экран настоящей GBC: без неё чистые RGB555 выглядят кислотно.
+/// Коэффициенты подобраны по скриншоту BGB.
+fn correct(v: usize) -> u32 {
+    const MIX: [[f32; 3]; 3] = [[0.868, 0.132, 0.0], [0.0385, 0.627, 0.3345], [0.0167, 0.0263, 0.957]];
+    let lin = [v & 31, v >> 5 & 31, v >> 10 & 31].map(|x| (x as f32 / 31.0).powf(2.0));
+    let out = MIX.map(|m| {
+        let mixed = m[0] * lin[0] + m[1] * lin[1] + m[2] * lin[2];
+        (mixed.min(1.0).powf(1.0 / 2.7) * 255.0).round() as u32
+    });
+    0xFF00_0000 | out[2] << 16 | out[1] << 8 | out[0]
+}
+
 fn color(pal: &[u8; 64], p: u8, c: u8) -> u32 {
+    static TABLE: OnceLock<Vec<u32>> = OnceLock::new();
     let i = (p as usize * 4 + c as usize) * 2;
-    let v = u16::from_le_bytes([pal[i], pal[i + 1]]) as u32;
-    let up = |x: u32| (x << 3) | (x >> 2);
-    0xFF00_0000 | up(v >> 10 & 31) << 16 | up(v >> 5 & 31) << 8 | up(v & 31)
+    let v = u16::from_le_bytes([pal[i], pal[i + 1]]) as usize & 0x7FFF;
+    TABLE.get_or_init(|| (0..0x8000).map(correct).collect())[v]
 }
 
 fn pal_write(pal: &mut [u8; 64], index: &mut u8, v: u8) {

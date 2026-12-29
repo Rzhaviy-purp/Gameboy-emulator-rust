@@ -1,6 +1,6 @@
 //! Game Boy Color, этап 1: банки видеопамяти и рабочей памяти, цветные палитры, копирование HDMA.
 //! Активный банк лежит прямо в `mem`, неактивные здесь; при переключении они меняются местами.
-//! Пока нет двойной скорости процессора, а HDMA копирует всё сразу.
+//! Тайминг HDMA упрощён: процессор на время копирования не останавливается.
 use crate::bus::Bus;
 use crate::ppu::SPRITES_PER_LINE;
 use std::sync::OnceLock;
@@ -10,13 +10,16 @@ pub struct Cgb {
     svbk: u8, wram: [[u8; 0x1000]; 8],
     bcps: u8, ocps: u8, bg: [u8; 64], obj: [u8; 64],
     hdma: [u8; 4],
+    src: u16, dst: u16, left: u8, active: bool, // копирование HDMA
+    /// Двойная скорость процессора и запрос на её переключение.
+    pub(crate) double: bool, armed: bool,
 }
 
-crate::impl_state!(Cgb; vbk, vram, svbk, wram, bcps, ocps, bg, obj, hdma);
+crate::impl_state!(Cgb; vbk, vram, svbk, wram, bcps, ocps, bg, obj, hdma, src, dst, left, active, double, armed);
 
 impl Default for Cgb {
     fn default() -> Self {
-        Cgb { vbk: 0, vram: [0; 0x2000], svbk: 1, wram: [[0; 0x1000]; 8], bcps: 0, ocps: 0, bg: [0xFF; 64], obj: [0xFF; 64], hdma: [0; 4] }
+        Cgb { vbk: 0, vram: [0; 0x2000], svbk: 1, wram: [[0; 0x1000]; 8], bcps: 0, ocps: 0, bg: [0xFF; 64], obj: [0xFF; 64], hdma: [0; 4], src: 0, dst: 0, left: 0, active: false, double: false, armed: false }
     }
 }
 
@@ -48,8 +51,9 @@ impl Bus {
     pub(crate) fn cgb_read(&self, a: u16) -> Option<u8> {
         let c = self.cgb.as_ref()?;
         Some(match a {
+            0xFF4D => 0x7E | (c.double as u8) << 7 | c.armed as u8,
             0xFF4F => 0xFE | c.vbk,
-            0xFF55 => 0xFF,
+            0xFF55 => if c.left == 0 { 0xFF } else { (!c.active as u8) << 7 | (c.left - 1) },
             0xFF68 => c.bcps, 0xFF69 => c.bg[(c.bcps & 63) as usize],
             0xFF6A => c.ocps, 0xFF6B => c.obj[(c.ocps & 63) as usize],
             0xFF70 => 0xF8 | c.svbk,
@@ -61,17 +65,22 @@ impl Bus {
     pub(crate) fn cgb_write(&mut self, a: u16, v: u8) -> bool {
         if self.cgb.is_none() { return false; }
         if a == 0xFF55 {
-            let h = self.cgb.as_ref().map_or([0; 4], |c| c.hdma);
-            let src = u16::from_be_bytes([h[0], h[1] & 0xF0]);
-            let dst = u16::from_be_bytes([h[2], h[3] & 0xF0]);
-            for i in 0..((v & 0x7F) as u16 + 1) * 16 {
-                let b = self.read(src.wrapping_add(i));
-                self.mem[0x8000 + (dst.wrapping_add(i) & 0x1FFF) as usize] = b;
-            }
+            let lcd_off = self.mem[0xFF40] & 0x80 == 0;
+            let hblank = self.ppu.ly < 144 && self.ppu.dot >= 252;
+            let Some(c) = self.cgb.as_mut() else { return false };
+            // запись с нулевым битом 7 во время копирования по строкам отменяет его
+            if c.active && v & 0x80 == 0 { c.active = false; return true; }
+            c.src = u16::from_be_bytes([c.hdma[0], c.hdma[1] & 0xF0]);
+            c.dst = u16::from_be_bytes([c.hdma[2], c.hdma[3] & 0xF0]);
+            c.left = (v & 0x7F) + 1;
+            c.active = v & 0x80 != 0;
+            if !c.active { for _ in 0..(v & 0x7F) as u16 + 1 { self.hdma_block(); } }
+            else if lcd_off || hblank { self.hdma_block(); }
             return true;
         }
         let Some(c) = self.cgb.as_mut() else { return false };
         match a {
+            0xFF4D => c.armed = v & 1 != 0,
             0xFF4F => if v & 1 != c.vbk { c.vbk = v & 1; c.vram.swap_with_slice(&mut self.mem[0x8000..0xA000]); },
             0xFF51..=0xFF54 => c.hdma[(a - 0xFF51) as usize] = v,
             0xFF68 => c.bcps = v, 0xFF69 => pal_write(&mut c.bg, &mut c.bcps, v),
@@ -88,6 +97,30 @@ impl Bus {
         }
         true
     }
+
+    /// Один блок HDMA: 16 байт в видеопамять.
+    fn hdma_block(&mut self) {
+        let Some(c) = self.cgb.as_ref() else { return };
+        if c.left == 0 { return; }
+        let (src, dst) = (c.src, c.dst);
+        for i in 0..16 {
+            let b = self.read(src.wrapping_add(i));
+            self.mem[0x8000 + (dst.wrapping_add(i) & 0x1FFF) as usize] = b;
+        }
+        if let Some(c) = self.cgb.as_mut() {
+            c.src = src.wrapping_add(16); c.dst = dst.wrapping_add(16); c.left -= 1;
+            if c.left == 0 { c.active = false; }
+        }
+    }
+
+    /// Инструкция STOP: на GBC переключает скорость, если игра это запросила.
+    pub(crate) fn stop(&mut self) {
+        if let Some(c) = self.cgb.as_mut() {
+            if c.armed { c.armed = false; c.double = !c.double; self.write(0xFF04, 0); }
+        }
+    }
+
+    pub(crate) fn double_speed(&self) -> bool { self.cgb.as_ref().map_or(false, |c| c.double) }
 
     pub(crate) fn render_line_cgb(&mut self) {
         let Some(c) = self.cgb.as_ref() else { return };
@@ -142,5 +175,6 @@ impl Bus {
         }
         if used_win { self.ppu.wly += 1; }
         self.fb[ly * 160..ly * 160 + 160].copy_from_slice(&out);
+        if self.cgb.as_ref().map_or(false, |c| c.active) { self.hdma_block(); }
     }
 }

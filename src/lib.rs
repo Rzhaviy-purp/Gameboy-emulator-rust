@@ -44,10 +44,11 @@ impl GameBoy {
     }
     pub fn new(rom: &[u8]) -> Self { GameBoy { cpu: cpu::Cpu::new(), bus: bus::Bus::new(rom) } }
     pub fn run(&mut self, mcycles: u32) {
+        // считаем в половинах обычного такта: на двойной скорости такт процессора вдвое короче
         let mut done = 0;
-        while done < mcycles {
+        while done < mcycles * 2 {
             let n = self.cpu.step(&mut self.bus);
-            done += n;
+            done += if self.bus.double_speed() { n } else { n * 2 };
         }
     }
 }
@@ -67,7 +68,9 @@ static mut CGB_ON: bool = false;
 pub extern "C" fn start() {
     unsafe {
         let mut g = GameBoy::new(&*std::ptr::addr_of!(ROM));
-        if CGB_ON && (&*std::ptr::addr_of!(ROM)).get(0x143).map_or(false, |f| f & 0x80 != 0) { g.enable_cgb(); }
+        // 0xC0: игра только для GBC, цвет включается всегда; 0x80: поддерживает, решает настройка
+        let flag = (&*std::ptr::addr_of!(ROM)).get(0x143).copied().unwrap_or(0);
+        if flag == 0xC0 || (CGB_ON && flag & 0x80 != 0) { g.enable_cgb(); }
         g.bus.cart.init_clock(NOW);
         *std::ptr::addr_of_mut!(GB) = Some(g);
     }

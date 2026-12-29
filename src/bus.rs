@@ -36,7 +36,7 @@ impl Bus {
         self.buttons = b;
     }
     pub fn read(&mut self, a: u16) -> u8 {
-        if (0xFF4F..=0xFF70).contains(&a) { if let Some(v) = self.cgb_read(a) { return v; } }
+        if (0xFF4D..=0xFF70).contains(&a) { if let Some(v) = self.cgb_read(a) { return v; } }
         match a {
             0..=0x7FFF => self.cart.read_rom(a),
             0xA000..=0xBFFF => self.cart.read_ram(a),
@@ -58,7 +58,7 @@ impl Bus {
         }
     }
     pub fn write(&mut self, a: u16, v: u8) {
-        if (0xFF4F..=0xFF70).contains(&a) && self.cgb_write(a, v) { return; }
+        if (0xFF4D..=0xFF70).contains(&a) && self.cgb_write(a, v) { return; }
         match a {
             0..=0x7FFF => self.cart.write_rom(a, v),
             0xA000..=0xBFFF => self.cart.write_ram(a, v),
@@ -87,6 +87,7 @@ impl Bus {
         self.ticked += mcycles as u64;
         let tac = self.mem[0xFF07];
         let shift = [10, 4, 6, 8][(tac & 3) as usize];
+        let double = self.double_speed();
         for _ in 0..mcycles * 4 {
             let old = self.div;
             self.div = old.wrapping_add(1);
@@ -94,8 +95,11 @@ impl Bus {
                 let (t, over) = self.mem[0xFF05].overflowing_add(1);
                 self.mem[0xFF05] = if over { self.iflag |= 4; self.mem[0xFF06] } else { t };
             }
-            self.ppu_dot();
-            self.apu.tick(1);
+            // на двойной скорости графика и звук идут вдвое медленнее процессора
+            if !double || self.div & 1 == 0 {
+                self.ppu_dot();
+                self.apu.tick(1);
+            }
         }
     }
 }

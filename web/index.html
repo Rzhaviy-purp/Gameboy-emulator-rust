@@ -101,7 +101,7 @@ body.side .vol{display:none}
   <h2 data-i18n="libTitle"></h2>
   <p class="hint" data-i18n="libNote"></p>
   <button id="add" class="btn" data-i18n="add"></button>
-  <input type="file" id="file" accept=".gb" multiple hidden>
+  <input type="file" id="file" accept=".gb,.gbc" multiple hidden>
   <div id="lib"></div>
   </section>
   <div id="statebox" class="card">
@@ -418,7 +418,7 @@ body.side .vol{display:none}
     new Uint8Array(gb.memory.buffer,ptr,data.length).set(data);
     if(!gb.check_rom()){msg.textContent=t('mbc');return}
     intro.style.display='none';
-    gb.set_time(nowSec()); gb.set_cgb(localStorage.getItem('gbc')==='1'?1:0); gb.start(); gb.set_buttons(btn);
+    gb.set_time(nowSec()); const isGbc=/\.gbc$/i.test(fileName); document.getElementById('gbcBtn').style.display=isGbc?'none':''; gb.set_cgb(isGbc||localStorage.getItem('gbc')==='1'?1:0); gb.start(); gb.set_buttons(btn);
     wideOk=!!gb.wide_supported(); widebox.style.display=wideOk?'block':'none'; applyWide(); msg.removeAttribute('data-i18n'); msg.textContent='';
     name=fileName.replace(/\.gbc?$/i,'');
     gameId=data.length+':'+data[0x14E].toString(16)+data[0x14F].toString(16)+':'+name;

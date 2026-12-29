@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 pub struct Cgb {
     vbk: u8, vram: [u8; 0x2000],
     svbk: u8, wram: [[u8; 0x1000]; 8],
-    bcps: u8, ocps: u8, bg: [u8; 64], obj: [u8; 64],
+    bcps: u8, ocps: u8, pub(crate) bg: [u8; 64], obj: [u8; 64],
     hdma: [u8; 4],
     src: u16, dst: u16, left: u8, active: bool, // копирование HDMA
     /// Двойная скорость процессора и запрос на её переключение.
@@ -16,6 +16,11 @@ pub struct Cgb {
 }
 
 crate::impl_state!(Cgb; vbk, vram, svbk, wram, bcps, ocps, bg, obj, hdma, src, dst, left, active, double, armed);
+
+impl Cgb {
+    pub(crate) fn vram_byte(&self, mem: &[u8; 0x10000], bank: u8, off: usize) -> u8 { if bank == self.vbk { mem[0x8000 + off] } else { self.vram[off] } }
+    pub(crate) fn wram1(&self, mem: &[u8; 0x10000], a: u16) -> u8 { if self.svbk == 1 { mem[a as usize] } else { self.wram[1][(a & 0xFFF) as usize] } }
+}
 
 impl Default for Cgb {
     fn default() -> Self {
@@ -35,7 +40,7 @@ fn correct(v: usize) -> u32 {
     0xFF00_0000 | out[2] << 16 | out[1] << 8 | out[0]
 }
 
-fn color(pal: &[u8; 64], p: u8, c: u8) -> u32 {
+pub(crate) fn color(pal: &[u8; 64], p: u8, c: u8) -> u32 {
     static TABLE: OnceLock<Vec<u32>> = OnceLock::new();
     let i = (p as usize * 4 + c as usize) * 2;
     let v = u16::from_le_bytes([pal[i], pal[i + 1]]) as usize & 0x7FFF;

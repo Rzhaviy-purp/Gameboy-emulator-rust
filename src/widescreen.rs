@@ -46,6 +46,7 @@ pub fn detect(rom: &[u8]) -> Option<&'static Profile> {
 pub struct Wide {
     pub preset: u8,
     pub profile: Option<&'static Profile>,
+    pub crystal: bool,
     pub buf: Vec<u32>,
     pub active: bool,       // последний кадр был видом карты
     hold: u8,               // сколько кадров подряд проверка вида карты не проходит
@@ -57,7 +58,7 @@ pub struct Wide {
 }
 
 impl Wide {
-    pub fn new(rom: &[u8]) -> Self { Wide { preset: 0, profile: detect(rom), buf: Vec::new(), active: false, hold: 0, debug_full: false, debug_list: Vec::new(), ext_idx: Vec::new() } }
+    pub fn new(rom: &[u8]) -> Self { Wide { preset: 0, profile: detect(rom), crystal: crate::wide2::is_crystal(rom), buf: Vec::new(), active: false, hold: 0, debug_full: false, debug_list: Vec::new(), ext_idx: Vec::new() } }
     pub fn size(&self) -> (usize, usize) { PRESETS[self.preset as usize] }
 }
 
@@ -66,7 +67,7 @@ fn wrap_signed(d: i32) -> i32 { let m = d.rem_euclid(256); if m >= 128 { m - 256
 impl Bus {
     /// Выбирает пресет. Возвращает 0, если игра не поддерживается.
     pub fn wide_set(&mut self, preset: u8) -> u8 {
-        if self.wide.profile.is_none() || preset as usize >= PRESETS.len() { self.wide.preset = 0; return 0; }
+        if (self.wide.profile.is_none() && !self.wide.crystal) || preset as usize >= PRESETS.len() { self.wide.preset = 0; return 0; }
         self.wide.preset = preset;
         let (w, h) = self.wide.size();
         self.wide.buf.clear(); self.wide.buf.resize(w * h, SHADES[3]);
@@ -243,6 +244,7 @@ impl Bus {
 
     /// Собирает широкий кадр. Вызывается, когда последняя строка обычного кадра уже нарисована.
     pub(crate) fn wide_compose(&mut self) {
+        if self.wide.crystal { return self.wide_compose2(); }
         let Some(p) = self.wide.profile else { return };
         let (w, h) = self.wide.size();
         if self.wide.buf.len() != w * h { self.wide.buf.resize(w * h, SHADES[3]); self.wide.ext_idx.resize(w * h, 0); }

@@ -1,6 +1,7 @@
 pub mod apu;
 pub mod bus;
 pub mod cgb;
+mod wide2;
 pub mod cart;
 pub mod state;
 pub mod widescreen;
@@ -191,7 +192,7 @@ pub extern "C" fn wide_set(preset: u8) -> u8 {
 /// 1, если для запущенной игры доступен широкий экран.
 #[no_mangle]
 pub extern "C" fn wide_supported() -> u8 {
-    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (g.bus.wide.profile.is_some() && g.bus.cgb.is_none()) as u8) }
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (if g.bus.cgb.is_some() { g.bus.wide.crystal } else { g.bus.wide.profile.is_some() }) as u8) }
 }
 #[no_mangle]
 pub extern "C" fn wide_width() -> usize { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(160, |g| g.bus.wide.size().0) } }

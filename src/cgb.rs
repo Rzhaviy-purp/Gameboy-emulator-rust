@@ -1,0 +1,133 @@
+//! Game Boy Color, этап 1: банки видеопамяти и рабочей памяти, цветные палитры, копирование HDMA.
+//! Активный банк лежит прямо в `mem`, неактивные здесь; при переключении они меняются местами.
+//! Пока нет двойной скорости процессора, а HDMA копирует всё сразу.
+use crate::bus::Bus;
+use crate::ppu::SPRITES_PER_LINE;
+
+pub struct Cgb {
+    vbk: u8, vram: [u8; 0x2000],
+    svbk: u8, wram: [[u8; 0x1000]; 8],
+    bcps: u8, ocps: u8, bg: [u8; 64], obj: [u8; 64],
+    hdma: [u8; 4],
+}
+
+crate::impl_state!(Cgb; vbk, vram, svbk, wram, bcps, ocps, bg, obj, hdma);
+
+impl Default for Cgb {
+    fn default() -> Self {
+        Cgb { vbk: 0, vram: [0; 0x2000], svbk: 1, wram: [[0; 0x1000]; 8], bcps: 0, ocps: 0, bg: [0xFF; 64], obj: [0xFF; 64], hdma: [0; 4] }
+    }
+}
+
+fn color(pal: &[u8; 64], p: u8, c: u8) -> u32 {
+    let i = (p as usize * 4 + c as usize) * 2;
+    let v = u16::from_le_bytes([pal[i], pal[i + 1]]) as u32;
+    let up = |x: u32| (x << 3) | (x >> 2);
+    0xFF00_0000 | up(v >> 10 & 31) << 16 | up(v >> 5 & 31) << 8 | up(v & 31)
+}
+
+fn pal_write(pal: &mut [u8; 64], index: &mut u8, v: u8) {
+    pal[(*index & 63) as usize] = v;
+    if *index & 0x80 != 0 { *index = 0x80 | (index.wrapping_add(1) & 63); }
+}
+
+impl Bus {
+    pub(crate) fn cgb_read(&self, a: u16) -> Option<u8> {
+        let c = self.cgb.as_ref()?;
+        Some(match a {
+            0xFF4F => 0xFE | c.vbk,
+            0xFF55 => 0xFF,
+            0xFF68 => c.bcps, 0xFF69 => c.bg[(c.bcps & 63) as usize],
+            0xFF6A => c.ocps, 0xFF6B => c.obj[(c.ocps & 63) as usize],
+            0xFF70 => 0xF8 | c.svbk,
+            _ => return None,
+        })
+    }
+
+    /// true, если адрес обработан как регистр GBC.
+    pub(crate) fn cgb_write(&mut self, a: u16, v: u8) -> bool {
+        if self.cgb.is_none() { return false; }
+        if a == 0xFF55 {
+            let h = self.cgb.as_ref().map_or([0; 4], |c| c.hdma);
+            let src = u16::from_be_bytes([h[0], h[1] & 0xF0]);
+            let dst = u16::from_be_bytes([h[2], h[3] & 0xF0]);
+            for i in 0..((v & 0x7F) as u16 + 1) * 16 {
+                let b = self.read(src.wrapping_add(i));
+                self.mem[0x8000 + (dst.wrapping_add(i) & 0x1FFF) as usize] = b;
+            }
+            return true;
+        }
+        let Some(c) = self.cgb.as_mut() else { return false };
+        match a {
+            0xFF4F => if v & 1 != c.vbk { c.vbk = v & 1; c.vram.swap_with_slice(&mut self.mem[0x8000..0xA000]); },
+            0xFF51..=0xFF54 => c.hdma[(a - 0xFF51) as usize] = v,
+            0xFF68 => c.bcps = v, 0xFF69 => pal_write(&mut c.bg, &mut c.bcps, v),
+            0xFF6A => c.ocps = v, 0xFF6B => pal_write(&mut c.obj, &mut c.ocps, v),
+            0xFF70 => {
+                let new = (v & 7).max(1);
+                if new != c.svbk {
+                    c.wram[c.svbk as usize].copy_from_slice(&self.mem[0xD000..0xE000]);
+                    self.mem[0xD000..0xE000].copy_from_slice(&c.wram[new as usize]);
+                    c.svbk = new;
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn render_line_cgb(&mut self) {
+        let Some(c) = self.cgb.as_ref() else { return };
+        let m = &self.mem;
+        let ly = self.ppu.ly as usize;
+        let vram = |bank: u8, off: usize| if bank == c.vbk { m[0x8000 + off] } else { c.vram[off] };
+        let pixel = |bank: u8, off: usize, bit: usize| (vram(bank, off + 1) >> bit & 1) << 1 | (vram(bank, off) >> bit & 1);
+        let (lcdc, scy, scx, wy, wx) = (m[0xFF40], m[0xFF42] as usize, m[0xFF43] as usize, m[0xFF4A] as usize, m[0xFF4B] as usize);
+        let win = lcdc & 0x20 != 0 && ly >= wy && wx <= 166;
+        let mut used_win = false;
+        let (mut bg, mut over, mut out) = ([0u8; 160], [false; 160], [0u32; 160]);
+        for x in 0..160 {
+            let (base, px, py) = if win && x + 7 >= wx {
+                used_win = true;
+                (if lcdc & 0x40 != 0 { 0x1C00 } else { 0x1800 }, x + 7 - wx, self.ppu.wly as usize)
+            } else {
+                (if lcdc & 8 != 0 { 0x1C00 } else { 0x1800 }, (x + scx) & 255, (ly + scy) & 255)
+            };
+            let cell = base + py / 8 * 32 + px / 8;
+            let (tile, attr) = (vram(0, cell), vram(1, cell));
+            let start = if lcdc & 0x10 != 0 { tile as usize * 16 } else { (0x1000 + tile as i8 as i32 * 16) as usize };
+            let row = if attr & 0x40 != 0 { 7 - (py & 7) } else { py & 7 };
+            let bit = if attr & 0x20 != 0 { px & 7 } else { 7 - (px & 7) };
+            bg[x] = pixel(attr >> 3 & 1, start + row * 2, bit);
+            over[x] = attr & 0x80 != 0;
+            out[x] = color(&c.bg, attr & 7, bg[x]);
+        }
+        if lcdc & 2 != 0 {
+            let h: i32 = if lcdc & 4 != 0 { 16 } else { 8 };
+            let list: Vec<usize> = (0..40).filter(|&i| {
+                let e = self.ppu.eff[i];
+                let y = e[0] as i32 - 16;
+                (ly as i32) >= y && (ly as i32) < y + h && e[1] > 0 && e[1] < 168
+            }).take(SPRITES_PER_LINE).collect();
+            // На GBC приоритет только по номеру в OAM: меньший номер рисуется последним.
+            for &i in list.iter().rev() {
+                let e = self.ppu.eff[i];
+                let (sx, fl) = (e[1] as i32 - 8, e[3]);
+                let mut row = (ly as i32 - (e[0] as i32 - 16)) as usize;
+                if fl & 0x40 != 0 { row = h as usize - 1 - row; }
+                let t = if h == 16 { e[2] & 0xFE } else { e[2] };
+                for cx in 0..8i32 {
+                    if !(0..160).contains(&(sx + cx)) { continue; }
+                    let x = (sx + cx) as usize;
+                    let bit = if fl & 0x20 != 0 { cx } else { 7 - cx } as usize;
+                    let p = pixel(fl >> 3 & 1, t as usize * 16 + row * 2, bit);
+                    // LCDC бит 0 на GBC: если снят, спрайты всегда поверх фона.
+                    if p == 0 || (lcdc & 1 != 0 && bg[x] != 0 && (over[x] || fl & 0x80 != 0)) { continue; }
+                    out[x] = color(&c.obj, fl & 7, p);
+                }
+            }
+        }
+        if used_win { self.ppu.wly += 1; }
+        self.fb[ly * 160..ly * 160 + 160].copy_from_slice(&out);
+    }
+}

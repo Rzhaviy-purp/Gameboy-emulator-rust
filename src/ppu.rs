@@ -89,6 +89,7 @@ impl Bus {
 
     fn render_line(&mut self) {
         if !self.ppu.hold_on || self.ppu.ly == 0 { self.oam_update(); }
+        if self.cgb.is_some() { return self.render_line_cgb(); }
         let ly = self.ppu.ly as usize;
         let m = &self.mem;
         let (lcdc, scy, scx, wy, wx, bgp) = (m[0xFF40], m[0xFF42] as usize, m[0xFF43] as usize, m[0xFF4A] as usize, m[0xFF4B] as usize, m[0xFF47]);

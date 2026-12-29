@@ -6,7 +6,7 @@ const B: usize = 0; const C: usize = 1; const D: usize = 2; const E: usize = 3;
 const H: usize = 4; const L: usize = 5; const F: usize = 6; const A: usize = 7;
 const ZF: u8 = 0x80; const NF: u8 = 0x40; const HF: u8 = 0x20; const CF: u8 = 0x10;
 
-pub struct Cpu { r: [u8; 8], sp: u16, pc: u16, ime: bool, ei_delay: bool, halted: bool, halt_bug: bool }
+pub struct Cpu { pub(crate) r: [u8; 8], sp: u16, pc: u16, ime: bool, ei_delay: bool, halted: bool, halt_bug: bool }
 
 impl Cpu {
     /// Состояние регистров после boot ROM.

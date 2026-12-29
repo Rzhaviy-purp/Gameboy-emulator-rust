@@ -20,13 +20,15 @@ pub struct Bus {
     pub buttons: u8,
     div: u16,
     pub(crate) ticked: u64,
+    /// Есть только в режиме GBC; в обычном режиме всё работает как раньше.
+    pub cgb: Option<Box<crate::cgb::Cgb>>,
 }
 
 impl Bus {
     pub fn new(rom: &[u8]) -> Self {
         let mut mem = Box::new([0; 0x10000]);
         mem[0xFF00] = 0x30; mem[0xFF40] = 0x91; mem[0xFF47] = 0xFC; mem[0xFF48] = 0xFF; mem[0xFF49] = 0xFF;
-        Bus { mem, cart: Cart::new(rom), wide: Wide::new(rom), bg_idx: vec![0; 160 * 144], line_pal: vec![[0xE4, 0xFF, 0xFF]; 144], apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0 }
+        Bus { mem, cart: Cart::new(rom), wide: Wide::new(rom), bg_idx: vec![0; 160 * 144], line_pal: vec![[0xE4, 0xFF, 0xFF]; 144], apu: Apu::new(), ppu: Ppu::default(), ie: 0, iflag: 1, serial: Vec::new(), fb: vec![SHADES[0]; 160 * 144], buttons: 0, div: 0, ticked: 0, cgb: None }
     }
     pub fn clear_audio(&mut self) { self.apu.clear_samples() }
     pub fn set_buttons(&mut self, b: u8) {
@@ -34,6 +36,7 @@ impl Bus {
         self.buttons = b;
     }
     pub fn read(&mut self, a: u16) -> u8 {
+        if (0xFF4F..=0xFF70).contains(&a) { if let Some(v) = self.cgb_read(a) { return v; } }
         match a {
             0..=0x7FFF => self.cart.read_rom(a),
             0xA000..=0xBFFF => self.cart.read_ram(a),
@@ -55,6 +58,7 @@ impl Bus {
         }
     }
     pub fn write(&mut self, a: u16, v: u8) {
+        if (0xFF4F..=0xFF70).contains(&a) && self.cgb_write(a, v) { return; }
         match a {
             0..=0x7FFF => self.cart.write_rom(a, v),
             0xA000..=0xBFFF => self.cart.write_ram(a, v),

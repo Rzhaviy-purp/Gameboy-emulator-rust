@@ -1,5 +1,6 @@
 pub mod apu;
 pub mod bus;
+pub mod cgb;
 pub mod cart;
 pub mod state;
 pub mod widescreen;
@@ -9,6 +10,12 @@ pub mod ppu;
 pub struct GameBoy { pub cpu: cpu::Cpu, pub bus: bus::Bus }
 
 impl GameBoy {
+    /// Включает режим GBC. Вызывать сразу после создания, до первого такта.
+    pub fn enable_cgb(&mut self) {
+        self.bus.cgb = Some(Box::default());
+        // регистры после загрузчика GBC: A=0x11 говорит игре, что это цветная консоль
+        self.cpu.r = [0, 0, 0xFF, 0x56, 0, 0x0D, 0x80, 0x11];
+    }
     /// Снимок всего состояния (процессор, память, графика, звук, картридж).
     pub fn save_state(&self) -> Vec<u8> {
         use state::State;
@@ -17,6 +24,7 @@ impl GameBoy {
         self.bus.cart.rom_id().save(&mut w);
         self.cpu.save(&mut w);
         self.bus.save(&mut w);
+        if let Some(c) = &self.bus.cgb { c.save(&mut w); }
         w
     }
     /// Загружает снимок. Возвращает false, если он от другой игры или повреждён (тогда состояние не меняется).
@@ -29,6 +37,7 @@ impl GameBoy {
         if id != self.bus.cart.rom_id() { return false; }
         self.cpu.load(&mut r);
         self.bus.load(&mut r);
+        if let Some(c) = &mut self.bus.cgb { c.load(&mut r); }
         self.bus.apu.clear_samples();
         self.bus.cart.dirty = true; // чтобы ОЗУ картриджа сохранилось заново
         r.ok
@@ -53,10 +62,12 @@ static mut NOW: u64 = 0;
 pub extern "C" fn rom_buffer(len: usize) -> *mut u8 {
     unsafe { let r = &mut *std::ptr::addr_of_mut!(ROM); r.clear(); r.resize(len, 0); r.as_mut_ptr() }
 }
+static mut CGB_ON: bool = false;
 #[no_mangle]
 pub extern "C" fn start() {
     unsafe {
         let mut g = GameBoy::new(&*std::ptr::addr_of!(ROM));
+        if CGB_ON && (*std::ptr::addr_of!(ROM)).get(0x143).map_or(false, |f| f & 0x80 != 0) { g.enable_cgb(); }
         g.bus.cart.init_clock(NOW);
         *std::ptr::addr_of_mut!(GB) = Some(g);
     }
@@ -177,7 +188,7 @@ pub extern "C" fn wide_set(preset: u8) -> u8 {
 /// 1, если для запущенной игры доступен широкий экран.
 #[no_mangle]
 pub extern "C" fn wide_supported() -> u8 {
-    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| g.bus.wide.profile.is_some() as u8) }
+    unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(0, |g| (g.bus.wide.profile.is_some() && g.bus.cgb.is_none()) as u8) }
 }
 #[no_mangle]
 pub extern "C" fn wide_width() -> usize { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(160, |g| g.bus.wide.size().0) } }
@@ -191,3 +202,5 @@ pub extern "C" fn wide_ptr() -> *const u32 {
 pub extern "C" fn mem_ptr() -> *const u8 { unsafe { (*std::ptr::addr_of!(GB)).as_ref().map_or(std::ptr::null(), |g| g.bus.mem.as_ptr()) } }
 #[no_mangle]
 pub extern "C" fn sprite_hold_set(on: u8) { unsafe { if let Some(g) = (*std::ptr::addr_of_mut!(GB)).as_mut() { g.bus.ppu.hold_on = on != 0; } } }
+#[no_mangle]
+pub extern "C" fn set_cgb(on: u8) { unsafe { CGB_ON = on != 0; } }

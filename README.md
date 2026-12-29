@@ -42,7 +42,12 @@ Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust
 - **Save states.** An automatic snapshot every 30 seconds, plus an older one, one from the previous session, and a manual slot. Handy when a game freezes or you forgot to save.
 - **Sound.** A first version of the DMG audio unit: two square channels, wave, and noise, played through Web Audio. A volume slider sits below the controls.
 - **Widescreen for Pokémon Yellow.** Shows more of the map around the normal picture, with four presets up to 288×160 (almost 16:9). Battles and menus stay normal. This is experimental: see the warning below.
-- **Fast-forward.** 2×, 4×, or hold Space for a temporary 4× boost. An optional FPS counter shows how the emulator is doing.
+- **Speed.** 0.5×, 2×, 4×, hold Space to fast-forward or Shift for slow motion. An optional FPS counter shows how the emulator is doing.
+- **Slots with previews.** Three manual save-state slots; they and the automatic snapshots show a thumbnail.
+- **Gamepad.** D-pad, left stick, A, B, Select, Start; the right trigger fast-forwards.
+- **LCD effects.** Ghosting and a pixel grid, turned on in the settings, off by default.
+- **Offline.** After the first visit the site opens without a connection and can be installed as an app.
+- **Flicker smoothing.** F8 keeps a sprite hidden by the game in place for up to 3 frames; off by default.
 - **Library.** Your ROMs are kept in the browser, so you don't pick the file every time.
 - **Mobile.** Touch controls, landscape layout, and fullscreen. On iPhone, add the page to your home screen.
 - **Languages.** English and Russian, switchable in the settings.
@@ -71,6 +76,7 @@ Progress is saved automatically. To move a save to another device, open **Save a
 | Select | Z | Select |
 | Start | X | Start |
 | Fast-forward (hold) | Space | — |
+| Slow motion (hold) | Shift | — |
 
 Keys follow their physical position, so they work with any keyboard layout.
 You can change keybinds in settings.

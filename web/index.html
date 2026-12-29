@@ -74,7 +74,7 @@ body.side .vol{display:none}
 #panel summary{cursor:pointer;font-weight:600}
 #panel .hint{font-size:13px;line-height:1.45;color:#aaa;margin:6px 0}
 #panel .btn,#panel .lang,#panel .game button,#panel #wideList button{min-height:44px;background:#3b3b47}
-#panel .lang.on,#panel .spd.on,#panel #wideList button.on{background:#4a6a8a}
+#panel .lang.on,#panel .spd.on,#panel #wideList button.on,#panel #ghostBtn.on,#panel #dotsBtn.on{background:#4a6a8a}
 #panel #add{width:100%;background:#87364c;font-weight:600}
 #close{position:absolute;top:12px;right:12px;min-height:40px;padding:0 14px;border:0;border-radius:10px;background:#3b3b47;color:#eee;font:inherit;cursor:pointer}
 </style>
@@ -610,9 +610,9 @@ body.side .vol{display:none}
   lcdButton('ghostBtn',()=>ghost,v=>{ghost=v;prevPx=null;try{localStorage.setItem('ghost',v?'1':'0')}catch{}});
   lcdButton('dotsBtn',()=>dots,v=>{dots=v;try{localStorage.setItem('dots',v?'1':'0')}catch{}});
   function lcdDraw(px,W,H){
-    if(ghost){ // половина прошлого кадра + половина нового
+    if(ghost){ // пиксель гаснет постепенно: сохраняется 65% отличия от прошлого кадра
       if(!prevPx||prevPx.length!==px.length)prevPx=new Uint8ClampedArray(px);
-      else for(let i=0;i<px.length;i++)prevPx[i]=(prevPx[i]+px[i]+1)>>1;
+      else for(let i=0;i<px.length;i++)prevPx[i]=px[i]+((prevPx[i]-px[i])*.65|0);
     }
     ctx.putImageData(new ImageData(ghost?prevPx:px,W,H),0,0);
     const k=dots?W+'x'+H:'';

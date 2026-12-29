@@ -67,7 +67,7 @@ static mut CGB_ON: bool = false;
 pub extern "C" fn start() {
     unsafe {
         let mut g = GameBoy::new(&*std::ptr::addr_of!(ROM));
-        if CGB_ON && (*std::ptr::addr_of!(ROM)).get(0x143).map_or(false, |f| f & 0x80 != 0) { g.enable_cgb(); }
+        if CGB_ON && (&*std::ptr::addr_of!(ROM)).get(0x143).map_or(false, |f| f & 0x80 != 0) { g.enable_cgb(); }
         g.bus.cart.init_clock(NOW);
         *std::ptr::addr_of_mut!(GB) = Some(g);
     }

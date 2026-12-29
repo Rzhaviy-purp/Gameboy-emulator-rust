@@ -233,7 +233,7 @@ body.side .vol{display:none}
   const I={
     ru:{open:'Открой меню ⚙ и выбери игру',libTitle:'🎮 Мои игры',libNote:'Игры хранятся только в этом браузере и никуда не отправляются.',
       add:'➕ Добавить игру (.gb)',saveTitle:'Перенести сохранение на другое устройство',saveNote:'Прогресс сохраняется сам. Файл нужен для копии или переноса на другое устройство.',
-      lcdGhost:'LCD-шлейф',lcdDots:'LCD-сетка',exp:'Скачать',imp:'Загрузить',keysTitle:'⌨️ Кнопки на клавиатуре',keysNote:'Нажмите на клавишу справа, затем нужную кнопку. Esc — отмена. Пробел — ускорение, его нельзя переназначить.',bReset:'Сбросить на стандартные',bWait:'Нажмите клавишу…',bRight:'Вправо',bLeft:'Влево',bUp:'Вверх',bDown:'Вниз',bA:'A',bB:'B',bSelect:'Select',bStart:'Start',menu:'Настройки',close:'✕ Закрыть',fsIos:'Этот браузер не умеет полный экран. На iPhone: «Поделиться» → «На экран Домой».',demo:'▶ Играть в демо',own:'Добавить свою ромку',credit:'Демо: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Не удалось загрузить демо',wideTitle:'🖥️ Широкий экран',wideHint:'Больше карты вокруг обычной картинки. Только на карте: бои и меню остаются обычными. Сейчас доступно для Pokémon Yellow.',wide_0:'Обычный · 160×144',wide_1:'Чуть шире · 224×160',wide_2:'Широкий · 256×160 (16:10)',wide_3:'Почти 16:9 · 288×160',stateTitle:'💾 Сохранить и вернуться',stateHint:'Нажми «Сохранить», чтобы запомнить этот момент. Ещё игра сама запоминается каждые 30 секунд.',slot_auto:'Последний автосейв',slot_old:'Чуть раньше',slot_session:'Прошлый сеанс',slot_manual:'Моё сохранение',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Кнопка ⚙ → «Сохранить и вернуться» вернёт его.`,speedTitle:'⏩ Скорость игры',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
+      lcdGhost:'LCD-шлейф',lcdDots:'LCD-сетка',exp:'Скачать',imp:'Загрузить',keysTitle:'⌨️ Кнопки на клавиатуре',keysNote:'Нажмите на клавишу справа, затем нужную кнопку. Esc — отмена. Пробел — ускорение, его нельзя переназначить. Удержание Shift — замедление.',bReset:'Сбросить на стандартные',bWait:'Нажмите клавишу…',bRight:'Вправо',bLeft:'Влево',bUp:'Вверх',bDown:'Вниз',bA:'A',bB:'B',bSelect:'Select',bStart:'Start',menu:'Настройки',close:'✕ Закрыть',fsIos:'Этот браузер не умеет полный экран. На iPhone: «Поделиться» → «На экран Домой».',demo:'▶ Играть в демо',own:'Добавить свою ромку',credit:'Демо: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Не удалось загрузить демо',wideTitle:'🖥️ Широкий экран',wideHint:'Больше карты вокруг обычной картинки. Только на карте: бои и меню остаются обычными. Сейчас доступно для Pokémon Yellow.',wide_0:'Обычный · 160×144',wide_1:'Чуть шире · 224×160',wide_2:'Широкий · 256×160 (16:10)',wide_3:'Почти 16:9 · 288×160',stateTitle:'💾 Сохранить и вернуться',stateHint:'Нажми «Сохранить», чтобы запомнить этот момент. Ещё игра сама запоминается каждые 30 секунд.',slot_auto:'Последний автосейв',slot_old:'Чуть раньше',slot_session:'Прошлый сеанс',slot_manual:'Моё сохранение',stateSave:'Сохранить',stateSaved:'Состояние сохранено',stateLoaded:'Состояние загружено',stateBad:'Этот снимок не подходит к игре',agoNow:'только что',agoMin:n=>`${n} мин назад`,agoHour:n=>`${n} ч назад`,agoDay:n=>`${n} дн назад`,hasSnap:a=>`Есть автосохранение (${a}). Кнопка ⚙ → «Сохранить и вернуться» вернёт его.`,speedTitle:'⏩ Скорость игры',speedHint:'При ускорении звук отключается. Пробел (удерживать) = временное ускорение 4×.',fpsOn:'Счётчик FPS: показан',fpsOff:'Счётчик FPS: скрыт',ms:'мс/кадр',volume:'Громкость',
       soundTitle:'🔊 Звук',soundOn:'Звук: включён',soundOff:'Звук: выключен',soundNA:'Звук: недоступен',
       soundHint:'Если браузер не воспроизводит звук, нажми эту кнопку ещё раз.',
       saveFull:'Не удалось сохранить: память браузера заполнена',saveBadSize:'Это сохранение не подходит к игре (другой размер)',
@@ -245,7 +245,7 @@ body.side .vol{display:none}
       errLoop:'Ошибка эмуляции: '},
     en:{open:'Open the ⚙ menu and pick a game',libTitle:'🎮 My games',libNote:'Games are stored only in this browser and are never uploaded anywhere.',
       add:'➕ Add a game (.gb)',saveTitle:'Move your save to another device',saveNote:'Progress is saved automatically. The file is for a backup or for moving to another device.',
-      lcdGhost:'LCD ghosting',lcdDots:'LCD grid',exp:'Download',imp:'Upload',keysTitle:'⌨️ Keyboard keys',keysNote:'Click a key on the right, then the button you want to assign. Esc cancels. Space is fast-forward and cannot be changed.',bReset:'Reset to defaults',bWait:'Press a key…',bRight:'Right',bLeft:'Left',bUp:'Up',bDown:'Down',bA:'A',bB:'B',bSelect:'Select',bStart:'Start',menu:'Settings',close:'✕ Close',fsIos:'This browser has no fullscreen mode. On iPhone: Share → Add to Home Screen.',demo:'▶ Play the demo',own:'Add your own ROM',credit:'Demo: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Could not load the demo',wideTitle:'🖥️ Widescreen',wideHint:'Shows more of the map around the normal picture. Map view only: battles and menus stay normal. Currently available for Pokémon Yellow.',wide_0:'Standard · 160×144',wide_1:'A bit wider · 224×160',wide_2:'Wide · 256×160 (16:10)',wide_3:'Almost 16:9 · 288×160',stateTitle:'💾 Save and go back',stateHint:'Press “Save” to remember this moment. The game is also saved automatically every 30 seconds.',slot_auto:'Latest autosave',slot_old:'A bit earlier',slot_session:'Previous session',slot_manual:'My save',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ⚙ → “Save and go back” to restore it.`,speedTitle:'⏩ Game speed',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
+      lcdGhost:'LCD ghosting',lcdDots:'LCD grid',exp:'Download',imp:'Upload',keysTitle:'⌨️ Keyboard keys',keysNote:'Click a key on the right, then the button you want to assign. Esc cancels. Space is fast-forward and cannot be changed. Hold Shift for slow motion.',bReset:'Reset to defaults',bWait:'Press a key…',bRight:'Right',bLeft:'Left',bUp:'Up',bDown:'Down',bA:'A',bB:'B',bSelect:'Select',bStart:'Start',menu:'Settings',close:'✕ Close',fsIos:'This browser has no fullscreen mode. On iPhone: Share → Add to Home Screen.',demo:'▶ Play the demo',own:'Add your own ROM',credit:'Demo: Tobu Tobu Girl © Tangram Games (MIT, CC BY 4.0)',demoFail:'Could not load the demo',wideTitle:'🖥️ Widescreen',wideHint:'Shows more of the map around the normal picture. Map view only: battles and menus stay normal. Currently available for Pokémon Yellow.',wide_0:'Standard · 160×144',wide_1:'A bit wider · 224×160',wide_2:'Wide · 256×160 (16:10)',wide_3:'Almost 16:9 · 288×160',stateTitle:'💾 Save and go back',stateHint:'Press “Save” to remember this moment. The game is also saved automatically every 30 seconds.',slot_auto:'Latest autosave',slot_old:'A bit earlier',slot_session:'Previous session',slot_manual:'My save',stateSave:'Save',stateSaved:'State saved',stateLoaded:'State loaded',stateBad:'This snapshot does not match the game',agoNow:'just now',agoMin:n=>`${n} min ago`,agoHour:n=>`${n} h ago`,agoDay:n=>`${n} d ago`,hasSnap:a=>`An autosave exists (${a}). Open ⚙ → “Save and go back” to restore it.`,speedTitle:'⏩ Game speed',speedHint:'Sound is muted while fast-forwarding. Hold Space for a temporary 4× boost.',fpsOn:'FPS counter: shown',fpsOff:'FPS counter: hidden',ms:'ms/frame',volume:'Volume',
       soundTitle:'🔊 Sound',soundOn:'Sound: on',soundOff:'Sound: off',soundNA:'Sound: unavailable',
       soundHint:'If your browser does not play sound, press this button again.',
       saveFull:'Could not save: browser storage is full',saveBadSize:'This save does not match the game (different size)',
@@ -273,7 +273,8 @@ body.side .vol{display:none}
     applyLang();renderLib();if(started)refreshStates();if(started&&wideOk)applyWide();
   });
   applyLang();
-  const curSpeed=()=>boost?4:speed;
+  let slow=false;
+  const curSpeed=()=>boost?4:slow?0.5:speed;
   const showSpeed=()=>document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',+b.dataset.speed===speed));
   document.querySelectorAll('.spd').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;showSpeed()});
   showSpeed();
@@ -369,15 +370,17 @@ body.side .vol{display:none}
       listening=null; renderBinds(); return;
     }
     if(e.code==='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();boost=true;return}
+    if(/^Shift/.test(e.code)&&!(e.code in codeToBit)){slow=true;return}
     if(!(e.code in codeToBit)||e.ctrlKey||e.metaKey||e.altKey)return;
     e.preventDefault(); held.add(e.code); press(codeToBit[e.code],true);
   });
   addEventListener('keyup',e=>{
     if(e.code==='Space'){boost=false;return}
+    if(/^Shift/.test(e.code))slow=false;
     if(!held.delete(e.code))return;
     press(codeToBit[e.code],false);
   });
-  addEventListener('blur',()=>{boost=false;for(const c of held)press(codeToBit[c],false);held.clear()});
+  addEventListener('blur',()=>{boost=false;slow=false;for(const c of held)press(codeToBit[c],false);held.clear()});
 
   // Сохранения игр: ОЗУ картриджа в localStorage
   // Сохранение = ОЗУ картриджа и (если есть) часы реального времени: формирует и читает Rust.
@@ -505,7 +508,7 @@ body.side .vol{display:none}
 
   // Состояния игры: снимок всего эмулятора. Автоматически каждые 30 с, плюс ячейки «Старше», «Прошлый сеанс» и ручная.
   const stateBytes=()=>{const n=gb.state_save();return n?new Uint8Array(gb.memory.buffer,gb.state_ptr(),n).slice():null};
-  const putState=(slot,data,time)=>store('readwrite',s=>s.put({id:gameId+'|'+slot,game:gameId,slot,time,data}),'states');
+  const putState=(slot,data,time,thumb=lcd.toDataURL())=>store('readwrite',s=>s.put({id:gameId+'|'+slot,game:gameId,slot,time,data,thumb}),'states');
   const getStates=async()=>db?(await store('readonly',s=>s.getAll(),'states')).filter(r=>r.game===gameId):[];
   function ago(time){
     const m=Math.floor((Date.now()-time)/60000);
@@ -524,11 +527,12 @@ body.side .vol{display:none}
         // первый снимок сеанса: прошлое «авто» не теряем, оно становится ячейкой «Прошлый сеанс»
         firstSnap=false;
         const prev=(await getStates()).find(r=>r.slot==='auto');
-        if(prev)await putState('session',prev.data,prev.time);
+        if(prev)await putState('session',prev.data,prev.time,prev.thumb||'');
       }else if(lastAuto&&lastAuto.time-lastOldAt>=300000){
-        await putState('old',lastAuto.data,lastAuto.time); lastOldAt=lastAuto.time;
+        await putState('old',lastAuto.data,lastAuto.time,lastAuto.thumb); lastOldAt=lastAuto.time;
       }
-      await putState('auto',data,time); lastAuto={data,time};
+      const thumb=lcd.toDataURL();
+      await putState('auto',data,time,thumb); lastAuto={data,time,thumb};
     }catch{}
     snapBusy=false;
   }
@@ -542,17 +546,23 @@ body.side .vol{display:none}
   async function refreshStates(){
     if(!started||!db)return;
     const by=Object.fromEntries((await getStates()).map(r=>[r.slot,r]));
-    stateList.replaceChildren(...['auto','old','session','manual'].map(slot=>{
+    stateList.replaceChildren(...['auto','old','session','manual','manual2','manual3'].map(slot=>{
       const row=document.createElement('div'),b=document.createElement('button'),rec=by[slot];
       row.className='game';
-      b.textContent=t('slot_'+slot)+' · '+(rec?ago(rec.time):'—'); b.disabled=!rec; if(rec)b.onclick=()=>loadSlot(rec);
+      const n=slot.startsWith('manual')?+slot.slice(6)||1:0;
+      b.textContent=(n?t('slot_manual')+' '+n:t('slot_'+slot))+' · '+(rec?ago(rec.time):'—'); b.disabled=!rec; if(rec)b.onclick=()=>loadSlot(rec);
+      if(rec?.thumb){
+        const img=document.createElement('img');img.src=rec.thumb;img.alt='';
+        img.style.cssText='width:72px;height:54px;object-fit:contain;image-rendering:pixelated;flex:none;cursor:pointer';
+        img.onclick=()=>loadSlot(rec);row.append(img);
+      }
       row.append(b);
-      if(slot==='manual'){
+      if(n){
         const save=document.createElement('button');
         save.textContent=t('stateSave');
         save.onclick=async()=>{
           const data=stateBytes(); if(!data)return;
-          try{await putState('manual',data,Date.now());msg.textContent=t('stateSaved')}catch{msg.textContent=t('noSpace')}
+          try{await putState(slot,data,Date.now());msg.textContent=t('stateSaved')}catch{msg.textContent=t('noSpace')}
           refreshStates();
         };
         row.append(save);

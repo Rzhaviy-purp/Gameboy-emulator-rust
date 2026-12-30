@@ -18,7 +18,7 @@ A Game Boy emulator written in Rust. It runs in the browser on desktop and phone
 
 ## Try it
 
-Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust/)** and press **▶ Play the demo** to start Tobu Tobu Girl (a free homebrew platformer). Or press **Add ROMs** and load your own `.gb` files. They stay in your browser.
+Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust/)** and press **▶ Play the demo** to start Tobu Tobu Girl (a free homebrew platformer). Or press **Add ROMs** and load your own `.gb` or `.gbc` files. They stay in your browser.
 
 ## Screenshots
 
@@ -41,7 +41,8 @@ Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust
 - **Saves.** Battery saves are written automatically and can be downloaded as standard `.sav` files. The clock is stored in the same format as BGB and VBA-M.
 - **Save states.** An automatic snapshot every 30 seconds, plus an older one, one from the previous session, and a manual slot. Handy when a game freezes or you forgot to save.
 - **Sound.** A first version of the DMG audio unit: two square channels, wave, and noise, played through Web Audio. A volume slider sits below the controls.
-- **Widescreen for Pokémon Yellow.** Shows more of the map around the normal picture, with four presets up to 288×160 (almost 16:9). Battles and menus stay normal. This is experimental: see the warning below.
+- **Game Boy Color.** `.gbc` games run in colour; for `.gb` games that support colour (such as Pokémon Yellow) it is a setting. Colours are corrected to look closer to the real screen. Support is new and not every game has been tested. Save states made in colour and in classic mode are not interchangeable.
+- **Widescreen for Pokémon Yellow and Crystal.** Shows more of the map around the normal picture, with four presets up to 288×160 (almost 16:9). Yellow works in classic mode; Crystal (English 1.1) in colour, where characters outside the normal screen are not drawn yet. Experimental: see the warning below.
 - **Speed.** 0.5×, 2×, 4×, hold Space to fast-forward or Shift for slow motion. An optional FPS counter shows how the emulator is doing.
 - **Slots with previews.** Three manual save-state slots; they and the automatic snapshots show a thumbnail.
 - **Gamepad.** D-pad, left stick, A, B, Select, Start; the right trigger fast-forwards.
@@ -52,11 +53,11 @@ Open the **[online version](https://rzhaviy-purp.github.io/Gameboy-emulator-rust
 - **Mobile.** Touch controls, landscape layout, and fullscreen. On iPhone, add the page to your home screen.
 - **Languages.** English and Russian, switchable in the settings.
 
-> Widescreen emulation (currently only supported in Pokémon Yellow) is an ⚠️ experimental feature ⚠️. Visual artifacts may occur during camera movement. Use at your own risk, and please, I genuinely urge you to save your game at least every 15 minutes.
+> Widescreen emulation (currently only in Pokémon Yellow and Crystal) is an ⚠️ experimental feature ⚠️. Visual artifacts may occur during camera movement. Use at your own risk, and please, I genuinely urge you to save your game at least every 15 minutes.
 
 ## Not yet
 
-Game Boy Color, Game Boy Advance, MBC2, widescreen for Red, Blue, and Gold/Silver/Crystal, and exact timing for the most demanding games. The plan is in the roadmap.
+Game Boy Advance, MBC2, widescreen for Red, Blue, Gold and Silver, and exact timing for the most demanding games. The plan is in the roadmap.
 
 ## How to use
 
@@ -122,6 +123,8 @@ The test suite lives in `tests/`: Blargg, dmg-acid2, the clock, save states, and
 | `src/cart.rs` | cartridges, bank controllers, real-time clock |
 | `src/state.rs` | save states (serialization) |
 | `src/widescreen.rs` | widescreen rendering (Pokémon Yellow) |
+| `src/wide2.rs` | widescreen rendering (Pokémon Crystal) |
+| `src/cgb.rs` | Game Boy Color |
 | `src/lib.rs` | functions exported to the browser |
 | `web/index.html` | the whole interface |
 | `tests/` | Blargg, dmg-acid2, clock, save state, and widescreen tests |

@@ -1,6 +1,6 @@
 // Офлайн: сначала сеть (чтобы обновления приходили сразу), без сети берём сохранённую копию.
-const CACHE='gb-v1';
-const FILES=['./','index.html','gameboy.wasm','demo/tobu.gb','manifest.webmanifest','icon.svg'];
+const CACHE='gb-v2';
+const FILES=['./','index.html','gameboy.wasm','demo/tobu.gb','manifest.webmanifest','icon.svg','snow.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

@@ -28,7 +28,7 @@
   const BIN=4, MAX=7;               // ширина столбика сугроба и предел высоты, px
   const piles=new WeakMap();
   const rnd=(a,b)=>a+Math.random()*(b-a);
-  const flakes=Array.from({length:80},()=>({x:rnd(0,innerWidth),y:rnd(-innerHeight,innerHeight),r:rnd(1,2.8),v:rnd(.7,1.8),p:rnd(0,6)}));
+  const flakes=Array.from({length:160},()=>({x:rnd(0,innerWidth),y:rnd(-innerHeight,innerHeight),r:rnd(1,2.8),v:rnd(.7,1.8),p:rnd(0,6)}));
 
   function targets(){
     const panel=document.getElementById('panel');

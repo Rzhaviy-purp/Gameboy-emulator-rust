@@ -115,27 +115,20 @@
       ctx.globalAlpha=.45+f.r/6;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();
     }
 
-    // сугробы: по каждой колонке высота сверху от кривой края
+    // сугробы: каждый непрерывный участок снега рисуется отдельным куском по кривой края
     ctx.globalAlpha=1;
     for(const t of targets){
       const {r,h}=t;
-      const pts=[];
-      for(let i=0;i<h.length;i++){
-        const x=Math.min(r.right-1,r.left+(i+.5)*BIN);
-        pts.push([x,t.surf(x)]);
-      }
-      let open=false;
-      for(let i=0;i<h.length;i++){
-        if(h[i]<.5&&!open)continue;
-        if(!open){ctx.beginPath();ctx.moveTo(pts[i][0],pts[i][1]);open=true}
-        ctx.lineTo(pts[i][0],pts[i][1]-h[i]);
-      }
-      if(open){
-        for(let i=h.length-1;i>=0;i--){
-          if(h[i]<.5&&i>0&&i<h.length-1&&!(h[i+1]>=.5||h[i-1]>=.5))continue;
-          ctx.lineTo(pts[i][0],pts[i][1]);
-        }
+      const X=i=>Math.min(r.right-1,r.left+(i+.5)*BIN);
+      let i=0;
+      while(i<h.length){
+        if(h[i]<.5){i++;continue}
+        let j=i;while(j<h.length&&h[j]>=.5)j++; // участок [i, j)
+        ctx.beginPath();
+        for(let k=i;k<j;k++){const x=X(k),y=t.surf(x)-h[k];k===i?ctx.moveTo(x,y):ctx.lineTo(x,y)}
+        for(let k=j-1;k>=i;k--)ctx.lineTo(X(k),t.surf(X(k)));
         ctx.closePath();ctx.fill();
+        i=j;
       }
     }
 

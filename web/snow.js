@@ -28,8 +28,12 @@
   const BIN=3, MAX=12;              // ширина столбика сугроба и предел высоты, px
   const piles=new WeakMap();
   const rnd=(a,b)=>a+Math.random()*(b-a);
+<<<<<<< HEAD
   let shed=[];                      // осыпающиеся с кнопки частицы
   let targets=[];
+=======
+  const flakes=Array.from({length:160},()=>({x:rnd(0,innerWidth),y:rnd(-innerHeight,innerHeight),r:rnd(1,2.8),v:rnd(.7,1.8),p:rnd(0,6)}));
+>>>>>>> a973c1afcad7cc2835ffa0a491dae850aa29c256
 
   const flakes=Array.from({length:160},()=>({x:0,y:0,r:0,v:0,p:0})).map(f=>respawn(f,true));
 

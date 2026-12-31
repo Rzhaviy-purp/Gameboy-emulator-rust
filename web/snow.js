@@ -106,7 +106,7 @@
         const i=Math.min(t.h.length-1,Math.floor((f.x-t.r.left)/BIN));
         const top=t.surf(f.x)-t.h[i];
         if(old<top&&f.y>=top){
-          for(const [k,a] of [[i-1,.5],[i,1],[i+1,.5]])if(k>=0&&k<t.h.length)t.h[k]=Math.min(MAX,t.h[k]+a*f.r*.6);
+          for(const [d,a] of [[-2,.3],[-1,.6],[0,1],[1,.6],[2,.3]]){const k=i+d;if(k>=0&&k<t.h.length)t.h[k]=Math.min(MAX,t.h[k]+a*f.r*.7)}
           landed=true;break;
         }
       }
@@ -122,11 +122,11 @@
       const X=i=>Math.min(r.right-1,r.left+(i+.5)*BIN);
       let i=0;
       while(i<h.length){
-        if(h[i]<.5){i++;continue}
-        let j=i;while(j<h.length&&h[j]>=.5)j++; // участок [i, j)
+        if(h[i]<1){i++;continue}
+        let j=i;while(j<h.length&&h[j]>=1)j++; // участок [i, j)
         ctx.beginPath();
         for(let k=i;k<j;k++){const x=X(k),y=t.surf(x)-h[k];k===i?ctx.moveTo(x,y):ctx.lineTo(x,y)}
-        for(let k=j-1;k>=i;k--)ctx.lineTo(X(k),t.surf(X(k)));
+        for(let k=j-1;k>=i;k--)ctx.lineTo(X(k),t.surf(X(k))+1.5); // основание чуть внутрь кнопки, без светлой кромки
         ctx.closePath();ctx.fill();
         i=j;
       }
